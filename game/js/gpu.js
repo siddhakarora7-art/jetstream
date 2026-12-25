@@ -48,6 +48,15 @@ export function makeNoise3(r,n=64){
     void main(){vec3 p=vec3(vUv,z);float w=wo(p,4.)*.6+wo(p,8.)*.27+wo(p,16.)*.13,q=pe(p,4.)*.6+pe(p,8.)*.3+pe(p,16.)*.1;float b=clamp((q-(1.-w)*.62)/(1.-(1.-w)*.62)*1.25,0.,1.);float d=wo(p,10.)*.6+wo(p,20.)*.4;o=vec4(b,d,q,1.);}`,{z:{value:0}});
   for(let i=0;i<n;i++){m.uniforms.z.value=(i+.5)/n;draw(r,m,t,i)}m.dispose();return t;
 }
+/** Tiling loose ground: pebbles, grit and soft dirt. Same layout as makeRock. */
+export function makeSoil(r,noise,size=1024){
+  const o={type:THREE.UnsignedByteType,wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping},h=rt(size,size,{...o,type:THREE.HalfFloatType}),t=rt(size,size,{...o,minFilter:THREE.LinearMipmapLinearFilter,generateMipmaps:true,anisotropy:8});
+  const a=fsMat(`uniform sampler2D n;vec2 h2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
+    vec2 st(vec2 p,float k,float den,float sd){p*=k;vec2 i=floor(p),f=p-i;float b=0.,c=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),id=mod(i+g,k),r=h2(id+sd),r2=h2(id+sd+31.);if(r2.x>den)continue;vec2 q=g+r-f;float a=r2.y*6.28;q=vec2(q.x*cos(a)+q.y*sin(a),(q.y*cos(a)-q.x*sin(a))*(1.2+.8*r.x));float R=.16+.30*r2.y*r2.y,d=length(q)/R;if(d<1.){float v=sqrt(1.-d*d)*R;if(v>b){b=v;c=.35+.65*r.y;}}}return vec2(b,c);}
+    void main(){vec2 w=vUv+(texture(n,vUv*3.).rb-.5)*.02;vec2 a1=st(w,18.,.30,1.),a2=st(w,47.,.42,7.),a3=st(w,120.,.55,13.);float so=texture(n,vUv).r*.35+texture(n,vUv*4.).b*.22+texture(n,vUv*11.).b*.12;float h=so+a1.x*.75+a2.x*.42+a3.x*.20;float sh=max(max(a1.x*2.,a2.x*2.),a3.x*1.2);o=vec4(h,clamp(.62+so*.35+(a1.y*step(.001,a1.x)-.5)*.35*step(.001,a1.x)+(a2.y-.5)*.25*step(.001,a2.x),0.,1.),0.,1.);}`,{n:{value:noise}});draw(r,a,h);
+  const b=fsMat(`uniform sampler2D t;uniform float n;void main(){float e=1./n;float x=texture(t,vUv+vec2(e,0.)).r-texture(t,vUv-vec2(e,0.)).r,y=texture(t,vUv+vec2(0.,e)).r-texture(t,vUv-vec2(0.,e)).r;vec4 c=texture(t,vUv);o=vec4(clamp(vec2(x,y)*5.+.5,0.,1.),clamp(c.r*1.3-.05,0.,1.),c.g);}`,{t:{value:h.texture},n:{value:size}});draw(r,b,t);
+  a.dispose();b.dispose();h.dispose();return t;
+}
 /** Tiling rock surface: rg which way it leans, b how high it stands, a cracks. One lookup replaces a dozen noise reads. */
 export function makeRock(r,noise,size=1024){
   const o={type:THREE.UnsignedByteType,wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping},h=rt(size,size,{...o,type:THREE.HalfFloatType}),t=rt(size,size,{...o,minFilter:THREE.LinearMipmapLinearFilter,generateMipmaps:true,anisotropy:8});

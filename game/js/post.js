@@ -27,18 +27,24 @@ export class Post{
         c=agx(c*gain);{float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,sat);c=mix(c,c*c*(3.-2.*c),con);c=c+lift*(1.-c);}c=clamp(agxE(c),0.,1.);
         float l=dot(c,vec3(.2126,.7152,.0722));c=mix(c,vec3(l)*vec3(1.02,1.,.97),mono);c=mix(c,vec3(1.,.97,.92),flash);c*=1.-fade;c+=(h(gl_FragCoord.xy+fract(tm)*61.)-.5)*.022*gr*(1.-.6*l);o=vec4(c,1.);}`,
       {t:T(),d:T(),bl:T(),ry:T(),ad:T(),tNoise:U.tNoise,inv:M4(),prv:M4(),px:V2(),sp:V2(),sc:{value:new THREE.Vector3()},lift:{value:new THREE.Vector3()},gain:{value:new THREE.Vector3(1,1,1)},ex:F(1),mb:F(),bo:F(),asp:F(1.7),fl:F(),flash:F(),fade:F(),sat:F(1),vig:F(1),gr:F(1),tm:F(),con:F(.4),key:F(.18),rain:F(),hit:F(),mono:F(),sm:F(.5),rays:F(1),bk:F(.04)});
+    // smooths the stair-steps left on very bright edges such as lit windows
+    this.fx=fsMat(`uniform sampler2D t;uniform vec2 px;float l(vec3 c){return dot(c,vec3(.299,.587,.114));}float L(vec2 u){return l(textureLod(t,u,0.).rgb);}
+      void main(){vec3 c=textureLod(t,vUv,0.).rgb;float M=l(c),N=L(vUv+vec2(0.,px.y)),S=L(vUv-vec2(0.,px.y)),E=L(vUv+vec2(px.x,0.)),W=L(vUv-vec2(px.x,0.));float hi=max(M,max(max(N,S),max(E,W))),lo=min(M,min(min(N,S),min(E,W))),r=hi-lo;o=vec4(c,1.);if(r<max(.045,hi*.125))return;
+        float a=L(vUv+px),b=L(vUv-px),d=L(vUv+vec2(px.x,-px.y)),e=L(vUv+vec2(-px.x,px.y));float eh=abs(e+b-2.*W)+2.*abs(N+S-2.*M)+abs(a+d-2.*E),ev=abs(e+a-2.*N)+2.*abs(W+E-2.*M)+abs(b+d-2.*S);bool h=eh>=ev;float l1=h?S:W,l2=h?N:E,g1=l1-M,g2=l2-M;bool s1=abs(g1)>=abs(g2);float g=.25*max(abs(g1),abs(g2)),st=h?px.y:px.x,av;if(s1){st=-st;av=.5*(l1+M);}else av=.5*(l2+M);
+        vec2 u=vUv;if(h)u.y+=st*.5;else u.x+=st*.5;vec2 k=h?vec2(px.x,0.):vec2(0.,px.y);vec2 u1=u-k,u2=u+k;float e1=0.,e2=0.;bool r1=false,r2=false;for(int i=0;i<9;i++){float q=i<3?1.:i<6?2.:4.;if(!r1){e1=L(u1)-av;r1=abs(e1)>=g;if(!r1)u1-=k*q;}if(!r2){e2=L(u2)-av;r2=abs(e2)>=g;if(!r2)u2+=k*q;}if(r1&&r2)break;}
+        float d1=h?vUv.x-u1.x:vUv.y-u1.y,d2=h?u2.x-vUv.x:u2.y-vUv.y;bool dn=d1<d2;float df=min(d1,d2),off=-df/(d1+d2)+.5;bool sm=M<av,ok=((dn?e1:e2)<0.)!=sm;float f=ok?off:0.;float sa=clamp(abs((2.*(N+S+E+W)+a+b+d+e)/12.-M)/r,0.,1.);sa=(-2.*sa+3.)*sa*sa;f=max(f,sa*sa*.60);vec2 w=vUv;if(h)w.y+=f*st;else w.x+=f*st;o=vec4(textureLod(t,w,0.).rgb,1.);}`,{t:T(),px:V2()});
     this.sun=new THREE.Vector3();this.f=new THREE.Vector3();
   }
   resize(w,h){
     w=Math.max(2,w|0);h=Math.max(2,h|0);if(this.w===w&&this.h===h&&this.sm===this.samples)return;this.w=w;this.h=h;this.sm=this.samples;this.all?.forEach(x=>x.dispose());
-    this.main=rt(w,h,{depthBuffer:true,samples:this.samples,depthTexture:new THREE.DepthTexture(w,h,THREE.FloatType)});this.col=rt(w,h);this.b=[];this.bu=[];for(let i=1;i<=6;i++){this.b.push(rt(w>>i,h>>i));this.bu.push(rt(w>>i,h>>i))}this.ra=rt(w>>2,h>>2);this.rb2=rt(w>>2,h>>2);this.all=[this.main,this.col,...this.b,...this.bu,this.ra,this.rb2];this.air.resize(w>>1,h>>1);this.cut=true;
+    this.main=rt(w,h,{depthBuffer:true,samples:this.samples,depthTexture:new THREE.DepthTexture(w,h,THREE.FloatType)});this.col=rt(w,h);this.ldr=this.aa===false?null:rt(w,h,{type:THREE.UnsignedByteType});this.b=[];this.bu=[];for(let i=1;i<=6;i++){this.b.push(rt(w>>i,h>>i));this.bu.push(rt(w>>i,h>>i))}this.ra=rt(w>>2,h>>2);this.rb2=rt(w>>2,h>>2);this.all=[...(this.ldr?[this.ldr]:[]),this.main,this.col,...this.b,...this.bu,this.ra,this.rb2];const k=Math.min(.5,Math.sqrt(3.4e5/(w*h)));this.ak=1/k;this.air.resize(w*k|0,h*k|0);this.cut=true;
   }
   /** world: everything outside. hero: your own plane or cockpit, drawn in a thin slice of depth right in front. glass: see-through hero parts, drawn last. */
   render(world,cam,hero,heroCam,glass,dt){
     const r=this.r,gl=r.getContext(),o=this.o,P=(m,k,v)=>{m.uniforms[k].value=v};r.autoClear=false;r.setRenderTarget(this.main);r.setClearColor(0,1);r.clear();
     if(hero){gl.depthRange(0,.02);r.render(hero,heroCam);gl.depthRange(0,1)}r.shadowMap.autoUpdate=false;r.render(world,cam);if(glass){gl.depthRange(0,.02);r.render(glass,heroCam);gl.depthRange(0,1)}r.shadowMap.autoUpdate=true;
     const dep=this.main.depthTexture,cut=this.cut;this.cut=false;const v=this.air.render(cam,dep,cut);
-    P(this.comp,'t',this.main.texture);P(this.comp,'v',v);P(this.comp,'d',dep);P(this.comp,'nr',cam.near);P(this.comp,'fa',cam.far);this.comp.uniforms.px.value.set(2/this.w,2/this.h);draw(r,this.comp,this.col);const src=this.col.texture;
+    P(this.comp,'t',this.main.texture);P(this.comp,'v',v);P(this.comp,'d',dep);P(this.comp,'nr',cam.near);P(this.comp,'fa',cam.far);this.comp.uniforms.px.value.set(this.ak/this.w,this.ak/this.h);draw(r,this.comp,this.col);const src=this.col.texture;
     let s=src,w=this.w,h=this.h;for(let i=0;i<6;i++){P(this.dn,'t',s);P(this.dn,'f',i?0:1);this.dn.uniforms.px.value.set(1/w,1/h);draw(r,this.dn,this.b[i]);s=this.b[i].texture;w=this.b[i].width;h=this.b[i].height}
     for(let i=4;i>=0;i--){P(this.up,'t',s);P(this.up,'b',this.b[i].texture);this.up.uniforms.px.value.set(1/this.b[i+1].width,1/this.b[i+1].height);draw(r,this.up,this.bu[i]);s=this.bu[i].texture}
     P(this.ad,'t',this.b[5].texture);P(this.ad,'p',this.a1.texture);P(this.ad,'k',cut?1:1-Math.exp(-dt*1.8));draw(r,this.ad,this.a2);[this.a1,this.a2]=[this.a2,this.a1];
@@ -47,6 +53,6 @@ export class Post{
     const f=this.fin,u=f.uniforms,g=this.g;this.vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);u.inv.value.copy(this.vp).invert();u.prv.value.copy(cut?this.vp:this.prev);this.prev.copy(this.vp);
     P(f,'t',src);P(f,'d',dep);P(f,'bl',s);P(f,'ry',this.rb2.texture);P(f,'ad',this.a1.texture);u.px.value.set(1/this.w,1/this.h);u.sp.value.set(q.x*.5+.5,q.y*.5+.5);u.sc.value.copy(U.uSunE.value).multiplyScalar(1/Math.max(1e-3,Math.max(...U.uSunE.value.toArray())));u.lift.value.set(...g.lift);u.gain.value.set(...g.gain);
     P(f,'ex',g.expo*o.expo);P(f,'key',g.key||.18);P(f,'mb',o.blur*Math.min(.9,.0075/Math.max(dt,.004)));P(f,'bo',o.boost);P(f,'asp',asp);P(f,'fl',off<1.15?k*(o.flare??1):0);P(f,'rays',k*(g.rays??.22));P(f,'flash',o.flash);P(f,'fade',o.fade);P(f,'sat',g.sat*o.sat);P(f,'vig',o.vig);P(f,'gr',o.grain);P(f,'tm',U.uTime.value%100);P(f,'con',g.con);P(f,'rain',o.rain);P(f,'hit',o.hit);P(f,'mono',o.mono);P(f,'bk',g.bloom??.04);
-    this.up.uniforms.k.value=.9;draw(r,f,null);
+    this.up.uniforms.k.value=.9;if(this.ldr){draw(r,f,this.ldr);P(this.fx,'t',this.ldr.texture);this.fx.uniforms.px.value.set(1/this.w,1/this.h);draw(r,this.fx,null)}else draw(r,f,null);
   }
 }

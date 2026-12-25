@@ -31,7 +31,7 @@ function hit(s,o,h,w,d){
   if(inside(s,w,d))s.p=[o[0]+n[0]*6,Math.max(o[1],w.ground(o[0]+n[0]*6,o[2]+n[2]*6)+6),o[2]+n[2]*6];
 }
 /** What the pilot feels: walls sliding past, ground rushing below. */
-function sense(s,w,d){
+export function sense(s,w,d){
   const r=right(s);let near=0,side=0;for(const k of[1,-1])for(const q of[9,15,22,31]){const x=s.p[0]+r[0]*q*k,z=s.p[2]+r[2]*q*k;if(w.ground(x,z)>s.p[1]+1||w.blocked(x,s.p[1],z,1)){const v=1-(q-9)/30;if(v>near){near=v;side=k}break}}
   const over=w.blocked(s.p[0],s.p[1]+16,s.p[2],8)?.8:0;if(over>near){near=over;side=0}s.near=near;s.nearSide=side;s.air=s.p[1]-w.ground(s.p[0],s.p[2]);s.low=smooth(48,9,s.air);
 }

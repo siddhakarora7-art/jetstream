@@ -88,3 +88,9 @@ details{margin:18px 0;font-size:15px;color:var(--sky)}summary{cursor:pointer;pad
 @media (max-width:560px){#sform{grid-template-columns:1fr 118px;gap:0 14px}#sform select{padding:10px 8px}#top{gap:16px}[data-s=room] #brand{visibility:hidden}.plain{font-size:16px}}
 @media (prefers-reduced-motion:reduce){*,*::after{transition-duration:.01s!important}#pops p{animation-duration:1.3s}#rstars .st.pop,#rank.up b{animation:none}}
 [data-free] #rank,[data-free] #line,[data-solo] #rank{display:none}[hidden]{display:none!important}
+/* airfields */
+#events .ports{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 4px}#events .ports button{font-size:15px;font-weight:700;padding:7px 14px;min-height:40px;background:#07142f8c;box-shadow:inset 0 0 0 2px #ffffff66;transform:skewX(-14deg)}#events .ports button.on{background:#fff;color:var(--ink);box-shadow:none}#events .ports i{display:block;font:400 12.5px/1.2 var(--read);opacity:.8}
+#tags .port{font-size:15px;text-align:center;line-height:1.2;opacity:0}#tags .port b{display:block}#tags .port small{font-size:13px;font-weight:400;font-variant-numeric:tabular-nums}#tags .port::after{background:var(--line2)}#tags .port.off::after{display:none}
+.b7{display:none;right:calc(var(--r) + 192px);bottom:calc(var(--b) + 38px);font-size:13px}[data-free] .b7{display:grid}[data-gear="2"] .b7{box-shadow:inset 0 0 0 3px #38e07a}[data-gear="1"] .b7{box-shadow:inset 0 0 0 3px var(--gold)}
+@media (max-height:480px){#events .ports{padding:6px 0 2px;gap:6px}#events .ports button{min-height:34px;padding:4px 10px;font-size:13px}#events .ports i{display:none}}
+.touch[data-free] #hint{margin-left:-34px}

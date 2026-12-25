@@ -9,6 +9,7 @@ Arcade air racing in your browser. Spin the globe, pick a place, and dive from s
 - **Three real places:** the Grand Canyon at sunset, the Himalayas at dawn and New York at night, built from real map data
 - **A full cockpit** with working screens, plus nose, chase and wide cameras
 - **Six rivals**, a time trial against your own ghost, and free flight
+- **Take off and land yourself** in free flight, at eight airfields including an aircraft carrier in the Hudson
 - **Five planes** to unlock and 36 stars to win
 
 ## Controls
@@ -20,12 +21,17 @@ Arcade air racing in your browser. Spin the globe, pick a place, and dive from s
 | Brake | Shift | B or left trigger |
 | Barrel roll | Q and E, or double-tap left or right | LB and RB |
 | Change view | C | Y |
+| Wheels up or down (free flight) | G | X |
 | Restart | R | View |
 | Pause | Esc | Menu |
 
 On a phone, steer with your left thumb and use the buttons on the right.
 
 Fly low, skim past things, barrel roll and follow close behind rivals to fill your boost. Press boost again when the marker reaches the gold for a bigger one.
+
+**Taking off:** hold boost for full power, keep straight, then climb. Press boost again to tuck the wheels in.
+
+**Landing:** put the wheels down near a runway, hold brake to slow down and follow the pink line. Just above the runway, let go and keep braking. It settles by itself.
 
 ## Run it on your computer
 
@@ -43,4 +49,4 @@ Then open http://localhost:5191. To run the checks: `node --test test/*.test.mjs
 - Clouds on the globe: [Solar System Scope](https://www.solarsystemscope.com/textures/), CC BY 4.0, through three.js
 - Drawn with [three.js](https://threejs.org), MIT licence
 
-The planes and pilots are made up. Some Midtown rooftops are trimmed and the bridges are raised so you can fly through.
+The planes and pilots are made up. Some Midtown rooftops are trimmed and the bridges are raised so you can fly through. The airfields are placed where they fit, not where real ones are.

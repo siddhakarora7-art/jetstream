@@ -8,7 +8,7 @@ export class Rig{
   /** pq: the plane's own turn in space. base: field of view that suits the screen. */
   update(dt,f,pq,def,boost,aspect,motion=1){
     this.t+=dt;this.sw=Math.min(1,this.sw+dt*3);const P=new V(...f.p),vel=new V(...f.v).normalize(),sp=clamp((f.speed-150)/260),in_=this.view==='cockpit'||this.view==='nose';if(this.snap||this.pos.distanceTo(P)>900){this.dir.copy(vel);this.snap=true}
-    const n=(a,b)=>Math.sin(this.t*a)*Math.sin(this.t*b+1.3),amp=(this.sh*.9+sp*sp*.10+boost*.22+f.low*.16*sp+f.near*.10)*motion;this.sh=damp(this.sh,0,3.4,dt);this.kick=damp(this.kick,boost,boost>this.kick?7:2.4,dt);
+    const n=(a,b)=>Math.sin(this.t*a)*Math.sin(this.t*b+1.3),amp=(this.sh*.9+sp*sp*.10+boost*.22+f.low*.16*sp+f.near*.10+(f.gnd?clamp(f.speed/70)*.045+(f.shake||0)*.5:0))*motion;this.sh=damp(this.sh,0,3.4,dt);this.kick=damp(this.kick,boost,boost>this.kick?7:2.4,dt);
     const tall=aspect<1?1.18:1;let base=in_?(this.view==='cockpit'?67:78):this.view==='wide'?58:64;base*=tall;this.fov=damp(this.fov,base+sp*9+this.kick*13,this.snap?1e3:6,dt);
     if(in_){const e=this.view==='cockpit'?def.eye:[0,def.hull[3][1]+def.hull[3][3]*.55+.25,def.hull[2][0]-.2];const g=this.head;g.x=damp(g.x,-f.ix*.016-Math.sin(f.roll)*.010,5,dt);g.y=damp(g.y,-f.iy*.030-Math.min(.03,f.g*.012),5,dt);g.z=damp(g.z,-boost*-.045,4,dt);this.eye.set(g.x+n(31,23)*.004*amp*6,g.y+n(37,19)*.005*amp*6,g.z);
       this.pos.copy(this.eye).add(new V(...e)).applyQuaternion(pq).add(P);const lk=new Q().setFromEuler(new THREE.Euler(-.075+this.look[1]+f.iy*.045+n(29,17)*.006*amp,-this.look[0]-f.ix*.11,f.ix*.05+n(23,31)*.006*amp,'YXZ'));this.q.copy(pq).multiply(lk);this.dir.copy(vel)}

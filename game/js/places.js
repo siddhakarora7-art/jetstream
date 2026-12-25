@@ -1,5 +1,5 @@
 // The three places: where they are, how the light falls, and what the air is like.
-import * as THREE from 'three';import {Terrain,CANYON,EVEREST} from './terrain.js';import {river} from './water.js';import {City} from './city.js';import {scatter} from './scatter.js';import {U} from './glsl.js';
+import * as THREE from 'three';import {Terrain,CANYON,EVEREST} from './terrain.js';import {river} from './water.js';import {City} from './city.js';import {scatter} from './scatter.js';import {Shade} from './shade.js';import {U} from './glsl.js';import {FIELDS,paths,pack} from './fields.js';import {Airfield} from './airfield.js';
 export const PLACES={
   canyon:{name:'Grand Canyon',where:'Arizona, USA',when:'Sunset',lat:36.1,lon:-112.0,
     sky:{sunAz:248,sunEl:16,mie:7e-6,alt:900,sunI:20,sunTint:[1.12,.98,.86],skyTint:[1,1,1.02],ground:[.42,.24,.14],cirrus:.75},
@@ -20,8 +20,8 @@ export const PLACES={
 export class Land{
   constructor(ctx,id){this.ctx=ctx;this.id=id;this.def=PLACES[id];this.group=new THREE.Group()}
   async load(tick){
-    const{r,sky,air,post,q,meta}=this.ctx,d=this.def;sky.set(d.sky);air.set(d.air);post.g=d.grade;await tick?.(.2);
-    const m=meta[this.id],t=this.t=new Terrain(r,q.land);await t.load(this.id,m,this.id==='canyon'?CANYON:EVEREST);this.group.add(t.group,this.sc=scatter(this.id,t,q.phone));if(m.river)this.group.add(this.river=river(m.river,sky));await tick?.(.9);
+    const{r,sky,air,post,q,meta}=this.ctx,d=this.def;sky.set(d.sky);air.set(d.air);post.g=d.grade;await tick?.(.2);this.fields=FIELDS[this.id];pack(this.fields,U);
+    const m=meta[this.id],t=this.t=new Terrain(r,q.land);await t.load(this.id,m,this.id==='canyon'?CANYON:EVEREST);this.group.add(t.group,this.sc=scatter(this.id,r,q.phone,this.shade=q.phone?null:new Shade(r)));if(m.river)this.group.add(this.river=river(m.river,sky));paths(this.fields,this);this.px={value:900};this.ports=this.fields.map(f=>new Airfield(f,{lum:d.look.lum,px:this.px,world:this,plane:this.ctx.parkedPlane,phone:q.phone}));for(const p of this.ports){this.group.add(p.group);this.shade?.cast(p.kit)}await tick?.(.9);
   }
   ground(x,z){return this.t.ground(x,z)}
   sun(x,y,z){return this.t.sun(x,y,z)}
@@ -29,7 +29,7 @@ export class Land{
   /** Is this spot over the river? */
   wet(x,z){const R=this.ctx.meta[this.id].river;if(!R)return false;let i=this._w||0;const d=k=>(R[k][0]-x)**2+(R[k][1]-z)**2;for(let n=0;n<R.length;n++){const a=i>0?d(i-1):1e12,b=i<R.length-1?d(i+1):1e12,c=d(i);if(a<c&&a<=b)i--;else if(b<c)i++;else break}this._w=i;return d(i)<75*75&&this.ground(x,z)<R[i][2]}
   water(x,z){return this.wet(x,z)?this.ctx.meta[this.id].river[this._w][2]:-1e9}
-  update(cam){this.t.update(cam)}
-  dispose(){this.t?.dispose();this.sc?.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});this.river?.geometry.dispose();this.river?.material.dispose()}
+  update(cam,camera,size){this.t.update(cam);this.shade?.update(cam,camera.getWorldDirection(this.fw||=new THREE.Vector3()),(x,z)=>this.t.ground(x,z));this.px.value=size.h/(2*Math.tan(camera.fov*Math.PI/360));for(const p of this.ports)p.update(U.uTime.value,cam)}
+  dispose(){this.shade?.dispose();for(const p of this.ports||[])p.dispose();this.t?.dispose();this.sc?.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});this.river?.geometry.dispose();this.river?.material.dispose()}
 }
 export const makePlace=(ctx,id)=>id==='newyork'?new City(ctx,PLACES[id]):new Land(ctx,id);

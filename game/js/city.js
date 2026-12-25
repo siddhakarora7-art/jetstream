@@ -1,5 +1,5 @@
 // New York at night: every real building with lit rooms, streets with moving traffic, bridges, landmarks and the rivers around them.
-import * as THREE from 'three';import {pngBytes,take,rt,G3} from './gpu.js';import {U,use,LIT} from './glsl.js';import {rng,clamp} from './util.js';import {layout,COURSES} from './course.js';
+import * as THREE from 'three';import {pngBytes,take,rt,G3} from './gpu.js';import {U,use,LIT,RWB,RWY,PLN,RWU,PLU} from './glsl.js';import {rng,clamp} from './util.js';import {FIELDS,paths,pack,local} from './fields.js';import {Airfield} from './airfield.js';import {Carrier} from './carrier.js';import {grove} from './scatter.js';import {layout,COURSES} from './course.js';
 const LAND_Y=3,TSQ=[-455,-880];
 const NIGHT=`uniform sampler2D tNoise;uniform float uLite;const vec3 WARM=vec3(1.,.47,.15),NEUT=vec3(1.,.74,.44),COOL=vec3(.58,.82,1.);
 float h1(float x){return fract(sin(x*127.1+3.7)*43758.5453);}
@@ -19,7 +19,7 @@ vec3 facade(vec3 wp,vec3 N,float u,vec4 b,vec3 V,float D){ // b: seed, height, s
     float cu=step(f.x,lo.x+(hi.x-lo.x)*.28*step(.45,r2.y))+step(hi.x-(hi.x-lo.x)*.28*step(.45,r2.y),f.x);rc=mix(rc,vec3(.75,.6,.45),min(1.,cu)*(1.-glass)*.8);rc*=a;rc=mix(rc,vec3(.8),smoothstep(260.,520.,D));}
   vec3 E=tint*rc*br*lit*win*1.9;float far=smoothstep(.35,.95,aa);vec2 kb=floor(id/3.);vec3 av=mix(mix(WARM,NEUT,.5),COOL,.22*office)*(pL*cov*1.05)*(.15+1.7*pow(hash(kb+floor(sd*99.)),2.));E=mix(E,av,far);
   // glass and wall
-  vec3 L=glowAt(wp);float up=exp(-y/13.)*.11+exp(-y/90.)*.010;vec3 base=wall*(L*up+sky(N)*.5+uSunE/PI*max(dot(N,uSun),0.)*.8);
+  vec3 L=glowAt(wp);float up=exp(-y/12.)*.17+exp(-y/80.)*.020;wall*=.62+.76*texture(tNoise,vec2(u/19.,y/41.)).r;{float det=1.-smoothstep(.25,.7,aa);float cor=step(.86,fract(id.y/(6.+floor(h1(sd*61.)*7.))+.001));wall*=mix(1.,mix(1.,1.45,cor)*(1.-.55*smoothstep(.05,.0,abs(f.y-hi.y-.03))*(1.-glass))*(1.+.7*smoothstep(.05,.0,abs(f.y-lo.y+.03))*(1.-glass)),det);if(glass>.5)wall*=mix(1.,1.+1.6*smoothstep(.03,.0,abs(f.x-.02)),det);}vec3 base=wall*(L*up+sky(N)*.5+uSunE/PI*max(dot(N,uSun),0.)*.8);
   vec3 R=reflect(-V,N);float F=mix(.05,.10,glass)+(1.-.1)*pow(1.-max(dot(N,V),0.),5.);vec2 rg=vec2(atan(R.z,R.x)*46.+wp.x*.11+wp.z*.09,R.y*58.+y*.16);vec3 rf=sky(R)/PI*1.1+L*smoothstep(.30,-.30,R.y)*.05+mix(WARM,COOL,step(.7,hash(floor(rg)+7.)))*step(.80,hash(floor(rg)))*smoothstep(.55,.0,abs(R.y))*.55*(1.-far);vec3 c=mix(base,vec3(.012,.016,.022)+base*.12,mix(win,cov,far)*.85)+E+rf*F*mix(win,cov,far)*mix(.7,1.5,glass);c+=E*0.;
   // shop fronts, billboards, crowns
   float mid=smoothstep(1900.,500.,length(wp.xz-vec2(${TSQ[0]}.,${TSQ[1]}.)));if(y<5.2){vec2 q=vec2(u/7.,y/5.2);float s=hash(vec2(floor(q.x),floor(sd*371.)));vec2 ff=fract(q);float on=step(1.-(.40+.5*mid),s)*smoothstep(.04,.07,ff.x)*smoothstep(.96,.93,ff.x)*smoothstep(.86,.82,ff.y);c+=on*mix(mix(WARM,NEUT,h1(s*7.)),mix(vec3(1.,.2,.3),vec3(.25,.6,1.),h1(s*5.)),step(.72,h1(s*3.)))*1.6;}
@@ -27,13 +27,15 @@ vec3 facade(vec3 wp,vec3 N,float u,vec4 b,vec3 V,float D){ // b: seed, height, s
   if(H>165.){float t=smoothstep(H*.86,H*.99,y);vec3 cc=h1(sd*41.)<.55?vec3(1.,.86,.66):h1(sd*43.)<.5?vec3(.45,.65,1.):vec3(.75,.55,1.);c+=cc*t*(.10+.16*step(.5,h1(sd*47.)))*(.6+.4*win);}
   return c;}
 `;
+/** Governors Island: above 0 on its land. The same shape is drawn in the ground below. */
+const ISLE=FIELDS.newyork[0],isle=(x,z)=>{const l=local(ISLE,x,z),a=Math.max(0,Math.abs(l.al)-(ISLE.hl-70)),c=Math.max(0,Math.abs(l.ac*ISLE.side-78)-(ISLE.hw+12));return 170-Math.hypot(a,c)};
 export class City{
   constructor(ctx,def){this.ctx=ctx;this.def=def;this.group=new THREE.Group();this.mirror=new THREE.Group()}
   async load(tick){
     const{r,sky,air,post,q}=this.ctx,d=this.def;U.uHalf.value=8000;sky.set(d.sky);air.set(d.air);post.g=d.grade;const[m,b,sh]=await Promise.all([take('data/newyork.json').then(async x=>JSON.parse(await x.text())),pngBytes('data/newyork.png'),pngBytes('data/shore.png')]);this.meta=m;
     const N=m.shore.n,a=new Uint8Array(N*N);for(let i=0;i<N*N;i++)a[i]=sh.rgb[i*3];this.shoreA=a;this.shore=new THREE.DataTexture(a,N,N,THREE.RedFormat,THREE.UnsignedByteType);this.shore.minFilter=this.shore.magFilter=THREE.LinearFilter;this.shore.needsUpdate=true;
     this.G=4;this.gw=4100;this.gh=4100;this.go=-8200;this.grid=new Uint16Array(this.gw*this.gh);this.lite={value:0};this.tops=[];await tick?.(.3);
-    this.roadBytes=b.rgb;this.unpack(b.rgb,q.phone);await tick?.(.6);this.roads();this.bridges();this.liberty();await tick?.(.8);this.ground_();this.makeWater();this.trees();
+    this.roadBytes=b.rgb;this.unpack(b.rgb,q.phone);await tick?.(.6);this.roads();this.bridges();this.liberty();this.fields=FIELDS.newyork;pack(this.fields,U);{const o={city:true,lum:d.look.lum,px:this.px,world:this,plane:this.ctx.parkedPlane,phone:q.phone};this.shipO=o;}await tick?.(.8);this.ports_();this.ground_();this.makeWater();this.trees();
   }
   sd(x,z){const{n,cell,o}=this.meta.shore,i=clamp(((x-o)/cell)|0,0,n-1),j=clamp(((z-o)/cell)|0,0,n-1);return(this.shoreA[j*n+i]-128)*2}
   unpack(B,phone){
@@ -64,7 +66,9 @@ export class City{
     const mat=this.mat=new THREE.ShaderMaterial({glslVersion:G3,toneMapped:false,uniforms:{...use('uTime','uSun','uSunE','uSH','uCam','uBounce','tNoise'),uLite:this.lite},
       vertexShader:'in vec4 nn;in vec4 bb;out vec3 wp,vN;out vec4 vb;out float vu;void main(){wp=position;vN=nn.xyz;vu=bb.x;vb=vec4(bb.yzw,0.);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
       fragmentShader:`precision highp float;in vec3 wp,vN;in vec4 vb;in float vu;layout(location=0) out vec4 o;${LIT}${NIGHT}${FACADE}
-        void main(){vec3 V=uCam-wp;float D=length(V);V/=D;vec3 N=normalize(vN);vec3 c;if(N.y>.5||vb.z<-.5){float n=texture(tNoise,wp.xz/40.).r;c=vec3(.10,.095,.09)*(.5+n)*(sky(vec3(0,1,0))*.9+uSunE/PI*max(uSun.y,0.)+glowAt(wp)*.05);}else c=facade(wp,N,vu,vb,V,D);o=vec4(c,1.);}`});
+        void main(){vec3 V=uCam-wp;float D=length(V);V/=D;vec3 N=normalize(vN);vec3 c;if(N.y>.5||vb.z<-.5){float n=texture(tNoise,wp.xz/40.).r,n3=texture(tNoise,wp.xz/7.).b;vec3 al=mix(vec3(.055,.052,.050),vec3(.17,.155,.14),h1(vb.x*23.))*(.45+.8*n)*(.7+.6*n3);vec3 gl=vec3(0.);
+          if(vb.z>-.5&&D<1500.){vec2 g=vec2(wp.x*.857-wp.z*.515,wp.x*.515+wp.z*.857)/7.5+vb.x*9.,id=floor(g),f=fract(g)-.5;vec2 r=hash2(id),r2=hash2(id+5.);float fd=1.-smoothstep(700.,1500.,D);vec2 hs=vec2(.12+.24*r.y,.12+.22*r2.x),e=abs(f)-hs;float d=max(e.x,e.y),aa=fwidth(g.x)+.004;float un=step(r.x,.20)*smoothstep(aa,-aa,d)*fd;vec2 es=abs(f-vec2(.05,.07))-hs;float shd=step(r.x,.20)*smoothstep(.06,-.03,max(es.x,es.y))*fd;al*=1.-.65*shd;al=mix(al,vec3(.24,.24,.25)*(.7+.5*step(.5,fract((f.x+.5)*14.))),un);float sk=step(.965,r.x)*smoothstep(aa,-aa,max(abs(f.x)-.3,abs(f.y)-.16));gl+=sk*mix(NEUT,COOL,r.y)*.9*fd;float lm=step(abs(r.x-.235),.018);gl+=al*NEUT*lm*exp(-dot(f,f)*22.)*9.*fd;}
+          c=al*(sky(vec3(0,1,0))*1.0+uSunE/PI*max(uSun.y,0.)*1.2+glowAt(wp)*.07)+gl;}else c=facade(wp,N,vu,vb,V,D);o=vec4(c,1.);}`});
     for(const c of ch.values()){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(c.P),3));g.setAttribute('nn',new THREE.BufferAttribute(new Int8Array(c.N),4,true));g.setAttribute('bb',new THREE.BufferAttribute(new Float32Array(c.A),4));g.setIndex(new THREE.BufferAttribute(c.n>65535?new Uint32Array(c.I):new Uint16Array(c.I),1));g.computeBoundingSphere();const me=new THREE.Mesh(g,mat);me.matrixAutoUpdate=false;this.group.add(me);this.mirror.add(me.clone())}
     // water towers
     const tg=mergeG([new THREE.CylinderGeometry(1.9,1.9,3.6,8).translate(0,5.2,0),new THREE.ConeGeometry(2.1,1.5,8).translate(0,7.7,0),new THREE.CylinderGeometry(1.5,1.7,3.4,4,1,true).translate(0,1.7,0)]),tm=new THREE.InstancedMesh(tg,this.dark(.09,.07,.055),boxes.length),M=new THREE.Matrix4();boxes.forEach((b,i)=>tm.setMatrixAt(i,M.makeTranslation(...b)));tm.frustumCulled=false;this.group.add(tm);
@@ -131,15 +135,23 @@ export class City{
     const G=new THREE.Group();G.add(p1,f1,fl);G.position.set(X,0,Z);G.rotation.y=.9;G.updateMatrixWorld(true);this.group.add(G);this.mirror.add(G.clone());this.stamp([[X-24,Z-24],[X+24,Z-24],[X+24,Z+24],[X-24,Z+24]],56);this.stamp([[X-9,Z-9],[X+9,Z-9],[X+9,Z+9],[X-9,Z+9]],108);
     const isl=new THREE.Mesh(new THREE.CylinderGeometry(150,155,6,26).scale(1.35,1,1).translate(X,0,Z),this.dark(.05,.06,.04,.05));this.group.add(isl);
   }
+  ports_(){
+    const o=this.shipO;paths(this.fields,this);this.ports=[new Airfield(this.fields[0],o),new Carrier(this.fields[1],o)];this.ports[1].stamp(this);for(const p of this.ports)this.group.add(p.group);
+    // what the water mirrors
+    const s=this.ports[1].ship.clone();s.updateMatrixWorld(true);this.mirror.add(s,this.ports[1].lamps.clone(),this.ports[0].lamps.clone(),this.ports[0].kit.clone());
+  }
   ground_(){
-    const g=new THREE.PlaneGeometry(9e4,9e4,1,1).rotateX(-Math.PI/2).translate(0,LAND_Y,0),m=new THREE.ShaderMaterial({glslVersion:G3,toneMapped:false,uniforms:{...use('uTime','uSun','uSunE','uSH','uCam','uBounce','tNoise'),uLite:this.lite,tS:{value:this.shore}},vertexShader:'out vec3 wp;void main(){wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
-      fragmentShader:`precision highp float;in vec3 wp;layout(location=0) out vec4 o;uniform sampler2D tS;${LIT}${NIGHT}
+    const g=new THREE.PlaneGeometry(9e4,9e4,1,1).rotateX(-Math.PI/2).translate(0,LAND_Y,0),m=new THREE.ShaderMaterial({glslVersion:G3,toneMapped:false,uniforms:{...use('uTime','uSun','uSunE','uSH','uCam','uBounce','tNoise',...RWU,...PLU),uLite:this.lite,tS:{value:this.shore}},vertexShader:'out vec3 wp;void main(){wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
+      fragmentShader:`precision highp float;in vec3 wp;layout(location=0) out vec4 o;uniform sampler2D tS;${LIT}${NIGHT}${PLN}${RWB}${RWY}
+        float isle(vec2 p){vec2 l=rwL(0,p);vec2 a=max(vec2(0.),vec2(abs(l.y)-uRq[0].x+70.,abs(l.x*uRk[0].x-78.)-uRq[0].y-12.));return 170.-length(a);}
         float shore(vec2 p){if(abs(p.x)<7990.&&abs(p.y)<7990.)return (texture(tS,(p+8000.)/16000.).r*255.-128.)*2.;if(p.y>7000.)return max(p.x+1500.,-p.x-9000.);if(p.y<-7000.)return max(p.x-760.-(-6112.-p.y)*.45,-900.+(-6112.-p.y)*.45-p.x);return 100.;}
-        void main(){float s=shore(wp.xz)+(texture(tNoise,wp.xz/300.).b-.5)*10.;if(s<0.)discard;float n=texture(tNoise,wp.xz/90.).r,n2=texture(tNoise,wp.xz/900.).b;vec3 G=glowAt(wp);vec2 q=wp.xz-vec2(1215.,-3600.);q=vec2(q.x*.882+q.y*.471,-q.x*.471+q.y*.882);float park=step(abs(q.x),405.)*step(abs(q.y),2000.);
-          vec3 c=vec3(.045,.043,.042)*(.6+.8*n)*(sky(vec3(0,1,0))+G*.12*smoothstep(.3,.8,n2));c=mix(c,vec3(.020,.030,.014)*(.5+n)*(sky(vec3(0,1,0))*1.2+G*.10),park);vec2 w=q-vec2(-30.,-420.);if(length(w*vec2(1.,.75))<270.*(.93+.1*n2)){vec3 V=normalize(uCam-wp);c=sky(reflect(-V,vec3(0.,1.,0.)))/PI*(.05+.9*pow(1.-max(V.y,0.),4.))+G*.01;}
+        void main(){float s=shore(wp.xz)+(texture(tNoise,wp.xz/300.).b-.5)*10.,il=isle(wp.xz)+(texture(tNoise,wp.xz/210.).r-.5)*26.;if(s<0.&&il<0.)discard;float n=texture(tNoise,wp.xz/90.).r,n2=texture(tNoise,wp.xz/900.).b;vec3 G=glowAt(wp);vec2 q=wp.xz-vec2(1215.,-3600.);q=vec2(q.x*.882+q.y*.471,-q.x*.471+q.y*.882);float park=step(abs(q.x),405.)*step(abs(q.y),2000.);
+          vec3 c=vec3(.045,.043,.042)*(.6+.8*n)*(sky(vec3(0,1,0))+G*.12*smoothstep(.3,.8,n2));c=mix(c,vec3(.020,.030,.014)*(.5+n)*(sky(vec3(0,1,0))*1.2+G*.10),park);vec2 w=q-vec2(-30.,-420.);if(length(w*vec2(1.,.75))<270.*(.93+.1*n2))discard;
+          if(il>0.){vec3 al=mix(vec3(.030,.040,.018),vec3(.055,.050,.036),smoothstep(.4,.7,n2))*(.55+.9*n)*(.7+.6*texture(tNoise,wp.xz/7.).b);float sea=smoothstep(9.,5.,il);al=mix(al,vec3(.20,.18,.15)*(.6+.7*texture(tNoise,wp.xz/11.).b),sea);float ro=.8,sp=0.,rc=runway(wp,tNoise,al,ro,sp);vec2 l=rwL(0,wp.xz);float lx=l.x*uRk[0].x;vec2 pq=vec2(lx-uRq[0].y-86.,l.y-uRk[0].y);float fl=exp(-dot(pq,pq)/9000.)*1.5+exp(-pow((lx-uRq[0].y-140.)/60.,2.))*.25*step(abs(pq.y),150.);vec3 N=vec3(0.,1.,0.),V=normalize(uCam-wp);vec3 F=vec3(1.,.70,.40)*(.05+.60*fl);c=al/PI*(sky(N)*1.5+uSunE*max(uSun.y,0.)+G*.10+F)*plAO(wp)+al/PI*plLamp(wp,N);float wet=smoothstep(.42,.62,texture(tNoise,wp.xz/61.).r)*rc;c+=(sky(reflect(-V,N))/PI*1.2+G*.006+F*.05)*(.03+.85*pow(1.-max(V.y,0.),4.))*wet;}
           o=vec4(c,1.);}`});this.land=new THREE.Mesh(g,m);this.land.frustumCulled=false;this.land.renderOrder=5;this.group.add(this.land);
   }
-  wet(x,z){return this.sd(x,z)<0}
+  wet(x,z){return this.sd(x,z)<0&&isle(x,z)<4&&this.at_(x,z)<30}
+  at_(x,z){const i=((x-this.go)/this.G)|0,j=((z-this.go)/this.G)|0;return i<0||j<0||i>=this.gw||j>=this.gh?0:this.grid[j*this.gw+i]}
   makeWater(){
     this.refl=rt(8,8,{depthBuffer:true,generateMipmaps:false});this.rc=new THREE.PerspectiveCamera();this.rs=new THREE.Scene();this.rs.matrixWorldAutoUpdate=false;this.rs.add(this.mirror);this.mirror.updateMatrixWorld(true);
     const g=new THREE.PlaneGeometry(12e4,12e4).rotateX(-Math.PI/2),m=this.wm=new THREE.ShaderMaterial({glslVersion:G3,toneMapped:false,uniforms:{...use('uTime','uSun','uSunE','uSH','uCam','uBounce','tNoise'),uLite:this.lite,tR:{value:this.refl.texture},tSky:{value:this.ctx.sky.lut.texture},vp:{value:new THREE.Matrix4()}},vertexShader:'out vec3 wp;void main(){wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
@@ -151,20 +163,24 @@ export class City{
     this.wa=new THREE.Mesh(g,m);this.wa.frustumCulled=false;this.wa.renderOrder=6;this.group.add(this.wa);
   }
   trees(){
-    const R=rng(31),n=this.ctx.q.phone?2600:8500,g=mergeG([new THREE.IcosahedronGeometry(4.6,1).scale(1,.85,1).translate(0,7,0),new THREE.CylinderGeometry(.4,.6,5,5).translate(0,2,0)]),im=new THREE.InstancedMesh(g,this.dark(.035,.052,.022,.015),n),M=new THREE.Matrix4(),q=new THREE.Quaternion(),L=[];const ca=.882,sa=.471;let k=0;while(k<n){const a=(R()-.5)*800,b=(R()-.5)*3960;if(Math.hypot(a+30,(b+420)*.75)<285)continue;const x=1215+a*ca-b*sa,z=-3600+a*sa+b*ca,s=.7+R()*.8;im.setMatrixAt(k++,M.compose(new THREE.Vector3(x,LAND_Y,z),q,new THREE.Vector3(s,s*(.8+R()*.5),s)));if(k%9===0)L.push(x+4,LAND_Y+5,z)}im.frustumCulled=false;this.group.add(im);
+    const R=rng(31),n=this.ctx.q.phone?4200:15000,L=[],T=[],ca=.882,sa=.471,nz=(a,b)=>Math.sin(a*.021+b*.013)+Math.sin(a*.043-b*.029+2)+Math.sin(b*.017+4);let k=0,tr=0;while(k<n&&tr++<n*6){const a=(R()-.5)*800,b=(R()-.5)*3960;if(Math.hypot(a+30,(b+420)*.75)<285)continue;if(nz(a,b)<-.55&&R()<.93)continue;const x=1215+a*ca-b*sa,z=-3600+a*sa+b*ca;T.push(x,LAND_Y,z,8+R()*9);if(k++%13===0)L.push(x+4,LAND_Y+5,z)}
+    // round the shore of the island airfield
+    for(let q=0;q<(this.ctx.q.phone?300:1100);q++){const al=(R()-.5)*1330,ac=(R()-.5)*460+78*ISLE.side,x=ISLE.x+ISLE.dx*al-ISLE.dz*ac,z=ISLE.z+ISLE.dz*al+ISLE.dx*ac,s=ac*ISLE.side,i=isle(x,z);if(i<16||(Math.abs(s)<ISLE.hw+36)||(s>0&&s<ISLE.hw+205&&Math.abs(al)<330)||(Math.abs(al)>ISLE.hl-40&&Math.abs(s)<150))continue;T.push(x,LAND_Y,z,6+R()*7)}
+    this.group.add(grove(this.ctx.r,T,NIGHT));
     const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(L),3));const p=new THREE.Points(lg,this.pt(`uniform float uPx;uniform vec3 uCam;out vec3 vc;${this.sizeF}void main(){float D=length(uCam-position);float k;gl_PointSize=ps(D,3.4,1.5,k);vc=vec3(1.,.80,.52)*3.4*max(k,.05);gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,this.dotF));p.frustumCulled=false;p.renderOrder=60;this.group.add(p);
   }
-  ground(x,z){const i=((x-this.go)/this.G)|0,j=((z-this.go)/this.G)|0;return i<0||j<0||i>=this.gw||j>=this.gh?0:Math.max(this.sd(x,z)>0?LAND_Y:0,this.grid[j*this.gw+i]/10)}
+  ground(x,z){const i=((x-this.go)/this.G)|0,j=((z-this.go)/this.G)|0;return i<0||j<0||i>=this.gw||j>=this.gh?0:Math.max(this.sd(x,z)>0||isle(x,z)>4?LAND_Y:0,this.grid[j*this.gw+i]/10)}
   /** Bridges can be flown under, so they are checked on their own. */
   blocked(x,y,z,r=4){for(const b of this.br){const qx=x-b.ax,qz=z-b.az,s=qx*b.dx+qz*b.dz;if(s<0||s>b.len)continue;const o=Math.abs(-qx*b.dz+qz*b.dx);if(o>b.w*.8+r)continue;const d=b.yAt(s);if(y>d-3.2-r&&y<d+3+r&&o<b.w/2+r)return true;if(y<b.ht+r)for(const t of b.tw)if(Math.abs(s-t)<b.tx+r)return true}return false}
   sun(){return 1}
   update(cam,camera,size){
+    for(const p of this.ports)p.update(U.uTime.value,cam);
     this.px.value=size.h/(2*Math.tan(camera.fov*Math.PI/360));const r=this.ctx.r,w=size.w>>1,h=size.h>>1;if(this.refl.width!==w||this.refl.height!==h)this.refl.setSize(w,h);
     if(cam.y>2200)return;const c=this.rc;c.copy(camera,false);c.matrixAutoUpdate=false;const m=this._m||(this._m=new THREE.Matrix4().makeScale(1,-1,1));c.matrixWorld.multiplyMatrices(m,camera.matrixWorld);c.matrixWorldInverse.copy(c.matrixWorld).invert();c.projectionMatrix.copy(camera.projectionMatrix);c.matrixWorldAutoUpdate=false;this.wm.uniforms.vp.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     // mirrored drawing flips the winding, so draw both faces
     this.lite.value=1;this.mat.side=THREE.BackSide;const cy=U.uCam.value.y;U.uCam.value.y=-cy;if(!this.rd){this.rd=this.ctx.sky.dome.clone();this.rs.add(this.rd)}r.autoClear=true;r.setRenderTarget(this.refl);r.setClearColor(0,1);r.clear();r.autoClear=false;r.render(this.rs,c);this.mat.side=THREE.FrontSide;this.lite.value=0;U.uCam.value.y=cy;
   }
-  dispose(){this.refl?.dispose();this.shore?.dispose();for(const g of[this.group,this.mirror])g.traverse(o=>{if(o===this.rd)return;o.geometry?.dispose();o.material?.dispose?.()});this.grid=null}
+  dispose(){for(const p of this.ports||[])p.dispose();this.refl?.dispose();this.shore?.dispose();for(const g of[this.group,this.mirror])g.traverse(o=>{if(o===this.rd)return;o.geometry?.dispose();o.material?.dispose?.()});this.grid=null}
 }
 /** Joins simple shapes into one, keeping only positions and normals. */
 export function mergeG(list){let n=0,m=0;for(const g of list){n+=g.attributes.position.count;m+=g.index?g.index.count:g.attributes.position.count}const P=new Float32Array(n*3),N=new Float32Array(n*3),I=new Uint32Array(m);let a=0,b=0;for(const g of list){const p=g.attributes.position,c=p.count;P.set(p.array,a*3);N.set(g.attributes.normal.array,a*3);if(g.index)for(let i=0;i<g.index.count;i++)I[b++]=g.index.array[i]+a;else for(let i=0;i<c;i++)I[b++]=i+a;a+=c;g.dispose()}const o=new THREE.BufferGeometry();o.setAttribute('position',new THREE.BufferAttribute(P,3));o.setAttribute('normal',new THREE.BufferAttribute(N,3));o.setIndex(new THREE.BufferAttribute(I,1));return o}

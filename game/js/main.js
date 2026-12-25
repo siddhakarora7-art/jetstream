@@ -1,10 +1,10 @@
 // The game itself: globe, ready room, race, results. Everything else is a part this file plugs together.
-import * as THREE from 'three';import {Stage} from './stage.js';import {Globe} from './globe.js';import {warm,warmed} from './gpu.js';import {Course,COURSES} from './course.js';import {Race,TIERS,starTimes} from './race.js';import {PLANES} from './planes.js';import {PLACES} from './places.js';import {Input} from './input.js';import {Sound} from './audio.js';import {VIEWS} from './camera.js';import {WINDOW} from './boost.js';import {sights} from './sights.js';import {save,store,total,key,ghostSave,ghostLoad} from './save.js';import {clamp,lerp,damp,smooth,fmtTime} from './util.js';
+import * as THREE from 'three';import {Stage} from './stage.js';import {Globe} from './globe.js';import {warm,warmed} from './gpu.js';import {Course,COURSES} from './course.js';import {Race,TIERS,starTimes} from './race.js';import {PLANES} from './planes.js';import {PLACES} from './places.js';import {Input} from './input.js';import {Sound} from './audio.js';import {VIEWS} from './camera.js';import {WINDOW} from './boost.js';import {sights} from './sights.js';import {Guide} from './guide.js';import {FIELDS} from './fields.js';import {save,store,total,key,ghostSave,ghostLoad} from './save.js';import {clamp,lerp,damp,smooth,fmtTime} from './util.js';
 const $=s=>document.querySelector(s),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e},star=on=>`<svg class="st${on?' on':''}" viewBox="0 0 24 24"><use href="#star"/></svg>`,wait=ms=>new Promise(r=>setTimeout(r,ms)),V=THREE.Vector3;
 const FREE={id:'free',name:'Free Flight',free:true,txt:''},EVENTS=[...TIERS,FREE],IDS=Object.keys(PLACES),S=save.set,phone=matchMedia('(pointer:coarse)').matches||(location.hostname==='localhost'&&location.search.includes('phone')),calmSys=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const FILES={canyon:['data/canyon.png'],everest:['data/everest.png'],newyork:['data/newyork.json','data/newyork.png','data/shore.png']};
 const EDGE={canyon:[13600,4600],everest:[18800,10800],newyork:[8300,2100]},ORD=['','1st','2nd','3rd','4th','5th','6th','7th'],WORD=['','First','Second','Third','Fourth','Fifth','Sixth','Seventh'];
-let st,globe,sound=new Sound(),inp,state='boot',busy=true,race=null,course=null,event=0,plane=0,place=0,paused=false,ramp=1,intro=0,orbit=0,spots=[],resT=0,rivKey='',ghostS=null,lastRace=null,diveTo=0,seenT=9,riseT=0;
+let st,globe,sound=new Sound(),inp,state='boot',busy=true,race=null,course=null,event=0,plane=0,place=0,paused=false,ramp=1,intro=0,orbit=0,spots=[],resT=0,rivKey='',ghostS=null,lastRace=null,diveTo=0,seenT=9,riseT=0,guide=null;
 const say=t=>{const m=$('#msg');m.textContent=t;m.classList.add('on')},go=s=>{state=s;document.body.dataset.s=s};
 const cloud=on=>$('#cloud').classList.toggle('on',on),place_=()=>IDS[place],open_=i=>PLANES[i].stars<=total();
 
@@ -30,15 +30,16 @@ function ui(){
   const E=$('#events');EVENTS.forEach((e,i)=>{const b=el('div');b.setAttribute('role','radio');b.tabIndex=0;b.onclick=()=>pickEvent(i);b.ondblclick=()=>start();b.onkeydown=k=>{if(k.code==='Space'){k.preventDefault();pickEvent(i)}};E.append(b)});
   // turn the globe by hand, or tap a pin
   let d=null,mv=0;const cv=$('#view');cv.addEventListener('pointerdown',e=>{if(state!=='globe')return;d=[e.clientX,e.clientY];mv=0});addEventListener('pointermove',e=>{if(!d||state!=='globe')return;const x=e.clientX-d[0],y=e.clientY-d[1];mv+=Math.abs(x)+Math.abs(y);if(mv>5)globe.drag(x,y);d=[e.clientX,e.clientY]});addEventListener('pointerup',e=>{if(d&&mv<=5&&state==='globe'){const i=globe.pick(e.clientX,e.clientY,innerWidth,innerHeight);if(i>=0)i===place?dive():pickPlace(i)}d=null});
-  $('#keys').innerHTML=[['Arrows or WASD','Steer. Up climbs.'],['Space','Boost. Press again in the gold band for a bigger one.'],['Q and E','Barrel roll'],['Shift','Brake for tight turns'],['C','Change view'],['R','Start over'],['Controller','Left stick steers, A boosts, bumpers roll, left trigger brakes']].map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('');
+  $('#keys').innerHTML=[['Arrows or WASD','Steer. Up climbs.'],['Space','Boost. Press again in the gold band for a bigger one.'],['Q and E','Barrel roll'],['Shift','Brake for tight turns'],['G','Wheels up or down, in Free Flight'],['C','Change view'],['R','Start over'],['Controller','Left stick steers, A boosts, bumpers roll, left trigger brakes, X for wheels']].map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('');
 }
 function pickPlace(i,quiet){place=(i+IDS.length)%IDS.length;save.place=place;[...$('#places').children].forEach((b,k)=>{b.classList.toggle('on',k===place);b.setAttribute('aria-current',k===place)});globe.focus(place,quiet);if(!quiet)sound.fx('pick');if(st.id!==place_())warm(FILES[place_()]);store()}
 function pickEvent(i,quiet){event=(i+EVENTS.length)%EVENTS.length;if(!quiet)sound.fx('tap');room()}
 function pickPlane(i,quiet){plane=(i+PLANES.length)%PLANES.length;if(open_(plane)){save.plane=plane;store()}st.setPlane(plane);if(race&&state==='room')race.plane=PLANES[plane];if(!quiet)sound.fx('tap');room()}
+const home=()=>clamp(save.home[place_()]|0,0,FIELDS[place_()].length-1),cap_=s=>s[0].toUpperCase()+s.slice(1);
 const found=()=>spots.filter(s=>save.seen[place_()+'.'+s.name]).length;
 function room(){
   const id=place_(),D=PLANES[plane],ok=open_(plane);$('#rname').textContent=PLACES[id].name;
-  [...$('#events').children].forEach((b,i)=>{const e=EVENTS[i],k=key(id,e.id),n=save.stars[k]|0,bt=save.best[k];b.setAttribute('aria-checked',i===event);const t=e.free?`Go anywhere. You\u2019ve found ${found()} of ${spots.length} sights.`:e.ghost&&course?`${e.txt} Three stars at ${fmtTime(starTimes(course.finish-120,D)[2])}.`:e.txt;b.innerHTML=`<span>${e.name}</span>${e.free?'<span></span>':`<span class="row" aria-label="${n} of 3 stars">${star(n>0)+star(n>1)+star(n>2)}</span>`}<small>${t}${bt?` Your best is ${fmtTime(bt.t)}.`:''}</small>`});
+  [...$('#events').children].forEach((b,i)=>{const e=EVENTS[i],k=key(id,e.id),n=save.stars[k]|0,bt=save.best[k];b.setAttribute('aria-checked',i===event);const t=e.free?`Take off, go anywhere, land where you like. You\u2019ve found ${found()} of ${spots.length} sights and landed at ${FIELDS[id].filter(f=>save.land[id+'.'+f.name]).length} of ${FIELDS[id].length} runways.`:e.ghost&&course?`${e.txt} Three stars at ${fmtTime(starTimes(course.finish-120,D)[2])}.`:e.txt;b.innerHTML=`<span>${e.name}</span>${e.free?'<span></span>':`<span class="row" aria-label="${n} of 3 stars">${star(n>0)+star(n>1)+star(n>2)}</span>`}<small>${t}${bt?` Your best is ${fmtTime(bt.t)}.`:''}</small>`;if(e.free&&i===event){const r=el('span','ports');FIELDS[id].forEach((f,k)=>{const n=save.land[id+'.'+f.name]|0,q=el('button',k===home()?'on':'',cap_(f.name)+(n?`<i>${n>2?'Perfect':n>1?'Smooth':'Landed'}</i>`:''));q.title=f.txt;q.setAttribute('aria-pressed',k===home());q.onclick=e=>{e.stopPropagation();save.home[id]=k;store();sound.fx('tap');room()};q.ondblclick=e=>e.stopPropagation();r.append(q)});b.append(r)}});
   $('#pname').textContent=D.name;$('#pkind').textContent=ok?D.blurb:`Earn ${D.stars} stars to fly this one. You have ${total()}.`;
   $('#pstats').innerHTML=[['Speed',(D.speed-175)/90],['Turning',(D.turn-.94)/.30],['Boost',(D.boost-1.24)/.27]].map(([a,v])=>`<dt>${a}</dt><dd><i style="transform:scaleX(${clamp(v,.1,1).toFixed(2)})"></i></dd>`).join('');
   const r=$('#race');r.disabled=!ok;r.textContent=!ok?`${D.stars} stars`:EVENTS[event].free?'Fly':'Race';count();
@@ -60,12 +61,12 @@ function nextRace(){const e=lastRace.stars>0?event+1:event;if(e>=TIERS.length){t
 /* ---------- racing ---------- */
 let seed=1;
 function start(quick){
-  if(busy||!open_(plane))return;const e=EVENTS[event],id=place_(),free=!!e.free,c=getCourse(!!e.rev),D=PLANES[plane];seed++;for(const g of c.gates)g.hit=0;const gh=e.ghost?ghostLoad(key(id,e.id)):null;
-  race=new Race({course:c,plane:D,tier:free?3:event,world:st.place,seed,ghost:gh?.rec||null,assist:S.assist?1:0,free});race.edge=EDGE[id];const k=free?'free':e.id+(gh?gh.plane:'');if(k!==rivKey||e.ghost){st.setRivals(race.rivals);if(gh)st.setGhost(clamp(gh.plane|0,0,PLANES.length-1));rivKey=k}
+  if(busy||!open_(plane))return;const e=EVENTS[event],id=place_(),free=!!e.free;guide?.drop();guide=null;const c=getCourse(!!e.rev),D=PLANES[plane];seed++;for(const g of c.gates)g.hit=0;const gh=e.ghost?ghostLoad(key(id,e.id)):null;
+  race=new Race({course:c,plane:D,tier:free?3:event,world:st.place,seed,ghost:gh?.rec||null,assist:S.assist?1:0,free,fields:free?st.place.fields:[],home:home()});race.edge=EDGE[id];const k=free?'free':e.id+(gh?gh.plane:'');if(k!==rivKey||e.ghost){st.setRivals(race.rivals);if(gh)st.setGhost(clamp(gh.plane|0,0,PLANES.length-1));rivKey=k}
   st.fx.rings(free?null:c);st.fx.route(free||!S.line?null:c);st.fx.cutTrails();st.rig.snap=true;st.rig.look=[0,0];st.post.cut=true;st.fade=0;
   ghostS=null;if(gh){ghostS=[];let h=120;for(let i=0;i<gh.rec.length;i+=6){h=c.nearest([gh.rec[i],gh.rec[i+1],gh.rec[i+2]],h).s;ghostS.push(h)}}
-  intro=quick||S.calm?0:1;race.count=quick?1.4:3.2;paused=false;ramp=1;sound.play(id);if(!quick)sound.fx('go!');document.body.toggleAttribute('data-free',free);document.body.toggleAttribute('data-solo',!!e.ghost);
-  const L=$('#line');L.querySelectorAll('u').forEach(u=>u.remove());race.dots=race.rivals.map(r=>{const u=el('u');u.style.background=r.cols[0];L.append(u);return u});race.me=el('u','me');L.append(race.me);tags(race.rivals);hud0();go('race');document.activeElement?.blur?.();hints();
+  intro=quick||S.calm?0:1;race.count=free?(quick?.5:2.9):quick?1.4:3.2;paused=false;ramp=1;sound.play(id);if(!quick)sound.fx('go!');document.body.toggleAttribute('data-free',free);document.body.toggleAttribute('data-solo',!!e.ghost);
+  const L=$('#line');L.querySelectorAll('u').forEach(u=>u.remove());race.dots=race.rivals.map(r=>{const u=el('u');u.style.background=r.cols[0];L.append(u);return u});race.me=el('u','me');L.append(race.me);tags(race.rivals);if(free)guide=new Guide({race,stage:st,box:$('#tags'),set:S,save});hud0();go('race');document.activeElement?.blur?.();hints();
   if(phone)document.documentElement.requestFullscreen?.({navigationUI:'hide'}).catch(()=>{});
 }
 function pause(on,quiet){if(on&&(state!=='race'||paused))return;const d=$('#pause');if(on){paused=true;if(!d.open)d.showModal();if(!quiet)sound.fx('tap')}else{if($('#settings').open)$('#settings').close();if(d.open)d.close();paused=false;ramp=.12;inp.e={}}}
@@ -80,15 +81,23 @@ function press(k,e){
   else if(state==='result'){if((k==='ok'&&!btn)||k==='restart')start(true);else if(k==='pause'||k==='back')toRoom()}
 }
 /** One moment of the race, in small steps so nothing depends on how fast the screen is. */
-function step(dt,i){const n=Math.max(1,Math.ceil(dt/.0170));for(let q=0;q<n;q++){race.step(dt/n,q?{...i,boost:false,roll:0}:i);for(const e of race.ev){st.react(e,race);react(e)}}}
+function step(dt,i){const n=Math.max(1,Math.ceil(dt/.0170));for(let q=0;q<n;q++){race.step(dt/n,q?{...i,boost:false,roll:0,gear:false}:i);for(const e of race.ev){st.react(e,race);react(e)}}}
 function react(e){
   switch(e.t){
     case'count':big(e.n);sound.fx('count');break;case'go':big(EVENTS[event].free?'Fly':'Go');sound.fx('go');intro=0;break;
     case'boost':sound.fx(e.q,{lvl:e.lvl});if(e.q==='perfect')pop(e.lvl>2?'Full burn':'Perfect boost',0,1);else if(e.q==='early')pop('Too early');else if(e.q==='empty'){const b=$('#boost');b.classList.remove('empty');void b.offsetWidth;b.classList.add('empty')}break;
     case'earn':if(e.kind==='gate'){break}if(e.kind!=='perfect')sound.fx({near:'near',pass:'pass',roll:'roll'}[e.kind]||'tap');pop(e.label,e.combo,e.kind==='perfect'||e.label==='So close!');break;
     case'gate':sound.fx('gate',e);break;case'miss':sound.fx('miss');pop('Missed ring');break;case'scrape':break;case'bump':sound.fx('bump');break;case'crash':sound.fx('crash');if(navigator.vibrate&&phone)navigator.vibrate(60);break;case'back':sound.fx('back');break;
+    case'ready':intro=0;break;
+    case'gear':sound.fx('gear',{on:e.on});pop(e.on?'Wheels down':'Wheels up');break;
+    case'liftoff':sound.fx('lift');pop('Airborne',0,1);break;case'touch':sound.fx('touch',{sink:e.sink});if(navigator.vibrate&&phone)navigator.vibrate(e.sink>4?45:18);break;case'wire':sound.fx('wire');pop('Hooked!',0,1);break;case'landed':landed(e);break;
     case'lost':big('Back to the pink line','txt');break;case'edge':big('Edge of the map','txt');break;case'reset':sound.fx('back');break;case'finish':finish();break;
   }
+}
+/** Stopped after a landing: say how it went and remember the best one here. */
+function landed(e){
+  const k=e.field&&place_()+'.'+e.field.name,new_=k&&!save.land[k];if(k&&e.score>(save.land[k]|0)){save.land[k]=e.score}store();big(e.text,'txt');sound.fx('landed',{n:e.score});if(e.score===3)st.flash=.12;
+  $('#sight').innerHTML='';const t=el('b');t.textContent=e.field?cap_(e.field.name):'Off the runway';$('#sight').append(t,e.field?(new_?e.field.txt+'. ':'')+(e.field.kind===3?(new_?'':`Stopped by the wires. `):e.off<3?'Right on the centre line. ':`${e.off.toFixed(0)} metres off the centre line. `)+(e.sink<1.75?'Soft as a feather.':e.sink<3.3?'A gentle touch.':'A bit of a thump.'):'No runway needed. Turn around and take off again.');$('#sight').classList.add('on');seenT=-1;
 }
 function finish(){
   const e=EVENTS[event],k=key(place_(),e.id),n=race.stars(),was=total(),old=save.best[k],best=!old||race.finishTime<old.t;if(best){save.best[k]={t:race.finishTime,p:plane};if(e.ghost)ghostSave(k,plane,race.rec)}save.stars[k]=Math.max(save.stars[k]|0,n);store();
@@ -112,7 +121,7 @@ let tagE=[];function tags(list){$('#tags').innerHTML='';tagE=list.map(r=>{const 
 const tv=new V();
 function hud(dt){
   const f=race.f,b=race.b,c=st.cam;set('#speed b',spd(f.speed));const B=$('#boost');const bs=`${b.tank.toFixed(3)}|${b.lvl}|${b.lvl?(b.t/b.dur).toFixed(2):0}|${b.tried}`;if(H.b!==bs){H.b=bs;B.querySelector('.tank i').style.transform=`scaleX(${b.tank.toFixed(3)})`;B.classList.toggle('ready',b.tank>=.18);B.classList.toggle('on',!!b.lvl);B.classList.toggle('used',b.tried);B.querySelector('.mk').style.left=(b.lvl?b.t/b.dur*100:0)+'%';B.querySelectorAll('.lv i').forEach((i,k)=>i.classList.toggle('on',k<b.lvl))}
-  if(race.free){set('#clock b',Math.round(f.p[1]).toLocaleString('en')+' m');set('#clock span',`${found()} of ${spots.length} sights`)}
+  if(race.free){const lo=f.gear&&!f.gnd&&f.air<900;set('#clock b',Math.round(lo?Math.max(0,f.air-1):f.p[1]).toLocaleString('en')+' m');set('#clock span',f.gnd?'on the ground':lo?'above the ground':`${found()} of ${spots.length} sights`);const W=(f.gk>.98?2:f.gk>.02?1:0);if(H.gk!==W){H.gk=W;document.body.dataset.gear=W}guide?.update(dt,c,innerWidth,innerHeight)}
   else{if(race.rivals.length&&H.pl!==race.place){const R=$('#rank');if(H.pl>race.place){R.classList.remove('up');void R.offsetWidth;R.classList.add('up')}H.pl=race.place;set('#rank b',String(race.place));set('#rank i',ORD[race.place].slice(-2));set('#rank span','of 7')}
     set('#clock b',fmtTime(race.time).slice(0,-1));if((race.ht=(race.ht||0)-dt)<=0){race.ht=.16;const F=race.course.finish;$('#line .done').style.transform=`scaleX(${clamp(race.s/F)})`;race.me.style.left=clamp(race.s/F)*100+'%';race.rivals.forEach((r,i)=>race.dots[i].style.left=clamp(r.s/F)*100+'%');
       const g=$('#clock span');if(ghostS){let i=0;while(i<ghostS.length&&ghostS[i]<race.s)i++;const d=race.time-i*.125,ok=d<=0;g.textContent=race.time>2&&race.state==='run'?`${Math.abs(d).toFixed(1)} ${ok?'ahead':'behind'}`:'Racing your best';g.className=race.time>2?(ok?'good':'bad'):''}else if(race.rivals.length){let q=null;for(const r of race.rivals){const d=r.s-race.s;if(race.place>1?d>0&&(!q||d<q.s-race.s):!q||r.s>q.s)q=r}if(q&&race.state==='run')g.textContent=`${(Math.abs(q.s-race.s)/Math.max(f.speed,60)).toFixed(1)} s ${race.place>1?'behind':'ahead of'} ${q.name.split(' ')[1]}`}else g.textContent=''}}
@@ -123,7 +132,7 @@ function hud(dt){
 // first-flight tips, each shown until you do it
 let tips=[];
 function hints(){const h=$('#hint');h.classList.remove('on');tips=save.seen.tips?[]:[['steer','<kbd>Arrows</kbd> steer. Fly through the rings.','Left thumb steers. Fly through the rings.','Left stick steers. Fly through the rings.'],['boost','<kbd>Space</kbd> to boost','Tap Boost','A to boost'],['perfect','Press <kbd>Space</kbd> again in the gold band','Tap Boost again in the gold band','A again in the gold band'],['roll','<kbd>Q</kbd> or <kbd>E</kbd> rolls and fills your boost','The round arrows roll and fill your boost','Bumpers roll and fill your boost'],['view','<kbd>C</kbd> changes the view. Try the cockpit.','View changes what you see. Try the cockpit.','Y changes the view. Try the cockpit.']];tips.t=0;tips.v=st.rig.view}
-function tip(dt,i){const h=$('#hint'),t=tips[0];if(!t){if(H.tip){H.tip=0;h.classList.remove('on')}return}if(race.state!=='run')return;tips.t+=dt;const k=t[0],e=race.ev,b=race.b,did=k==='steer'?tips.t>4.5:k==='boost'?b.lvl>0:k==='perfect'?tips.t>9||e.some(q=>q.q==='perfect'):k==='roll'?race.f.brD!==0||tips.t>12:tips.t>8||st.rig.view!==tips.v;
+function tip(dt,i){const h=$('#hint');if(race.free){const t=guide?guide.tip(inp.kind):'';if(H.ft!==t){if(t){h.innerHTML=t;h.classList.add('on')}else h.classList.remove('on');H.ft=t}return}const t=tips[0];if(!t){if(H.tip){H.tip=0;h.classList.remove('on')}return}if(race.state!=='run')return;tips.t+=dt;const k=t[0],e=race.ev,b=race.b,did=k==='steer'?tips.t>4.5:k==='boost'?b.lvl>0:k==='perfect'?tips.t>9||e.some(q=>q.q==='perfect'):k==='roll'?race.f.brD!==0||tips.t>12:tips.t>8||st.rig.view!==tips.v;
   if(did&&tips.t>.6){tips.shift();tips.t=-1.6;h.classList.remove('on');H.tip=0;if(!tips.length){save.seen.tips=1;store()}return}if(tips.t<0)return;const w=k==='perfect'?!!b.lvl:k==='boost'?b.tank>.2:true;h.classList.toggle('on',w);if(H.tip!==k+inp.kind){H.tip=k+inp.kind;h.innerHTML=t[inp.kind==='touch'?2:inp.kind==='pad'?3:1]}}
 
 /* ---------- cameras for the ready room, the start and the finish ---------- */
@@ -150,10 +159,10 @@ function frame(dt){
     if(intro&&race.state==='count'){const u=clamp((3.2-race.count)/2.35);if(u>=1){intro=0;st.rig.snap=true;st.post.cut=true}else{const k=u*u*(3-2*u);cam.camera=showCam(lerp(2.5,.12,k),lerp(1.15,1.75,k),lerp(.06,.24,k),0,lerp(40,60,k))}}
     hud(dt);tip(dt,i);
   }
-  st.frame(d,race,cam);const f=race.f,live=race.respawn<=0;sound.update(dt,{speed:f.speed,load:clamp(f.g),boost:race.b.glow,near:f.near,low:f.low,slip:race.slipK||0,scrape:f.scrape,inside:st.rig.view==='cockpit'&&state==='race'&&!cam.camera,kind:PLANES[plane].sound,live,level:state!=='race'||race.state==='count'?1:race.free?2:race.time>14||race.place===1?3:2,paused:false});
+  st.frame(d,race,cam);const f=race.f,live=race.respawn<=0;sound.update(dt,{speed:f.speed,load:clamp(f.g),boost:race.b.glow,near:f.near,low:f.low,slip:race.slipK||0,scrape:f.scrape,inside:st.rig.view==='cockpit'&&state==='race'&&!cam.camera,kind:PLANES[plane].sound,live,thr:race.free&&(f.gnd||f.gear)?f.thr:null,rolling:f.gnd?f.speed*(f.shake>.05?1.7:1):0,level:state!=='race'||race.state==='count'?1:race.free?2:race.time>14||race.place===1?3:2,paused:false});
 }
 /** Near the edge of the map or the sky, the plane is eased back round. */
-function bounds(x){const f=race.f,E=race.edge;if(!race.free||!E)return;const m=Math.max(Math.abs(f.p[0]),Math.abs(f.p[2])),k=smooth(E[0]-900,E[0],m);if(k>0){let e=Math.atan2(-f.p[0],f.p[2])-f.yaw;e=Math.atan2(Math.sin(e),Math.cos(e));x.x=lerp(x.x,clamp(e*2,-1,1),k);if(k>.3&&!race.edgeOn&&Math.abs(e)>1.2){race.edgeOn=1;react({t:'edge'})}}else race.edgeOn=0;const h=smooth(E[1]-500,E[1],f.p[1]);if(h>0)x.y=lerp(x.y,clamp((-.1-f.pitch)*3,-1,1),h)}
+function bounds(x){const f=race.f,E=race.edge;if(!race.free||!E||f.gnd)return;const m=Math.max(Math.abs(f.p[0]),Math.abs(f.p[2])),k=smooth(E[0]-900,E[0],m);if(k>0){let e=Math.atan2(-f.p[0],f.p[2])-f.yaw;e=Math.atan2(Math.sin(e),Math.cos(e));x.x=lerp(x.x,clamp(e*2,-1,1),k);if(k>.3&&!race.edgeOn&&Math.abs(e)>1.2){race.edgeOn=1;react({t:'edge'})}}else race.edgeOn=0;const h=smooth(E[1]-500,E[1],f.p[1]);if(h>0)x.y=lerp(x.y,clamp((-.1-f.pitch)*3,-1,1),h)}
 
 /* ---------- settings ---------- */
 function settings(){
@@ -162,6 +171,6 @@ function settings(){
   row('music','Music','',range('music'));row('engine','Engine','',range('engine'));row('fx','Effects','',range('fx'));const g=el('select');for(const[v,t]of[['auto','Balance for me'],['high','Sharpest picture'],['fast','Smoothest flying']])g.append(new Option(t,v,false,S.graphics===v));row('graphics','Graphics','',g);
   row('assist','Steering help','Nudges you along the course and off the ground',check('assist'));row('line','Pink line','Shows the way through',check('line'));row('invert','Flip up and down','Pull back to climb',check('invert'));row('calm','Calmer camera','Less shake and blur',check('calm'));row('mph','Miles per hour','',check('mph'));
 }
-function apply(){for(const k of['music','engine','fx'])sound.set(k,S[k]);st.o.motion=S.calm?.15:1;st.o.blur=S.calm?.25:1;st.scale=S.graphics==='high'?1:S.graphics==='fast'?.6:Math.min(st.scale,TOP());cap=1;if(race&&state==='race'){race.assist=S.assist?1:0;st.fx.route(race.free||!S.line?null:race.course)}H['#speed span']=null;set('#speed span',unit())}
+function apply(){for(const k of['music','engine','fx'])sound.set(k,S[k]);st.o.motion=S.calm?.15:1;st.o.blur=S.calm?.25:1;st.scale=S.graphics==='high'?1:S.graphics==='fast'?.6:Math.min(st.scale,TOP());cap=1;if(race&&state==='race'){race.assist=S.assist?1:0;if(guide)guide.key='-';else st.fx.route(S.line?race.course:null)}H['#speed span']=null;set('#speed span',unit())}
 if(location.hostname==='localhost')window.J={bounds,get s(){return{state,busy,paused,event,plane,place,race,course,st,globe,sound,inp,save,spots,scale:st?.scale}},step,start,pickEvent,pickPlane,pickPlace,dive,rise,toRoom,pause,press,frame,results,set cfg(o){Object.assign(S,o);apply()}};
 boot();
