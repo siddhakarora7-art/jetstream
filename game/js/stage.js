@@ -1,5 +1,5 @@
 // Puts the picture together: the place, your plane or cockpit, rivals, effects, light and the final film look.
-import * as THREE from 'three';import {makeNoise,makeRock} from './gpu.js';import {U} from './glsl.js';import {Sky} from './sky.js';import {Air} from './clouds.js';import {Post} from './post.js';import {PLACES,makePlace} from './places.js';import {PLANES,buildPlane} from './planes.js';import {Cockpit} from './cockpit.js';import {Rig,planeQ} from './camera.js';import {Fx} from './fx.js';import {clamp,lerp,damp,smooth} from './util.js';
+import * as THREE from 'three';import {makeNoise,makeRock,take} from './gpu.js';import {U} from './glsl.js';import {Sky} from './sky.js';import {Air} from './clouds.js';import {Post} from './post.js';import {PLACES,makePlace} from './places.js';import {PLANES,buildPlane} from './planes.js';import {Cockpit} from './cockpit.js';import {Rig,planeQ} from './camera.js';import {Fx} from './fx.js';import {clamp,lerp,damp,smooth} from './util.js';
 const V=THREE.Vector3;
 export class Stage{
   constructor(canvas,q){
@@ -10,7 +10,7 @@ export class Stage{
     const L=this.sunH=new THREE.DirectionalLight();L.castShadow=true;L.shadow.mapSize.set(q.phone?1024:2048,q.phone?1024:2048);L.shadow.bias=-.0006;L.shadow.normalBias=.012;this.hero.add(L,L.target);this.hemiH=new THREE.HemisphereLight();this.hero.add(this.hemiH);this.sunG=new THREE.DirectionalLight();this.glass.add(this.sunG,this.sunG.target);
     this.rig=new Rig();this.riv=[];this.o={blur:1,motion:1};this.sunK=1;this.fade=0;this.flash=0;this.hit=0;this.rt=0;
   }
-  async init(){this.meta=await(await fetch('data/terrain.json')).json()}
+  async init(){this.meta=JSON.parse(await(await take('data/terrain.json')).text())}
   async load(id,tick){
     if(this.id===id)return;const old=this.place;if(old){this.scene.remove(old.group,this.fx.g);old.dispose();this.fx.dispose()}this.id=id;const d=this.def=PLACES[id],p=this.place=makePlace({r:this.r,sky:this.sky,air:this.air,post:this.post,q:this.q,meta:this.meta},id);await p.load(tick);this.scene.add(p.group);
     const l=d.look;this.fx=new Fx({...l.fx,lum:l.lum,phone:this.q.phone});this.scene.add(this.fx.g);const env=this.sky.env.texture,e=U.uSunE.value;for(const s of[this.scene,this.hero,this.glass]){s.environment=env;s.environmentIntensity=l.env||1}for(const q of[this.sunW,this.sunH,this.sunG])q.color.setRGB(e.x,e.y,e.z);for(const h of[this.hemiW,this.hemiH]){h.color.setRGB(...(l.hemi?.[0]||[0,0,0]));h.groundColor.setRGB(...(l.hemi?.[1]||[0,0,0]));h.intensity=1}this.post.cut=true;

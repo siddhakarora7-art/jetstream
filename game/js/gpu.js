@@ -12,7 +12,9 @@ export function draw(r,mat,target=null,layer){quad.material=mat;r.setRenderTarge
 export function rt(w,h,o={}){return new THREE.WebGLRenderTarget(Math.max(1,w|0),Math.max(1,h|0),{type:THREE.HalfFloatType,depthBuffer:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,...o})}
 const early=new Map();
 /** Starts downloading files before they are needed. A failed one is forgotten, so the next try starts again. */
-export function warm(urls){for(const url of urls)if(!early.has(url)){const d={got:0,all:0};d.p=(async()=>{const a=await fetch(url);if(!a.ok)throw Error(url+' '+a.status);d.all=+a.headers.get('content-length')||0;if(!a.body)return a.blob();const L=[],rd=a.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;L.push(value);d.got+=value.length}d.done=true;return new Blob(L)})();d.p.catch(()=>early.delete(url));early.set(url,d)}}
+export function warm(urls){for(const url of urls)if(!early.has(url)){const d={got:0,all:0};
+  const load=async from=>{d.got=d.all=0;const a=await fetch(from+url);if(!a.ok)throw Error(url+' '+a.status);d.all=+a.headers.get('content-length')||0;if(!a.body)return a.blob();const L=[],rd=a.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;L.push(value);d.got+=value.length}return new Blob(L)};
+  const far=globalThis.FAR||'';d.p=(far?load(far).catch(()=>load('')):load('')).then(b=>{d.done=true;return b});d.p.catch(()=>early.delete(url));early.set(url,d)}}
 /** How much of these files has arrived, 0 to 1, or null when that can't be told. */
 export function warmed(urls){let g=0,a=0;for(const u of urls){const d=early.get(u);if(!d)continue;if(!d.all&&!d.done)return null;g+=d.got;a+=d.done?d.got:d.all}return a?Math.min(1,g/a):null}
 /** The file itself, from the early download if there is one. */

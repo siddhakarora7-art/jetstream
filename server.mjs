@@ -7,5 +7,6 @@ http.createServer((q,r)=>{
   const f=path.normalize(path.join(root,p));
   if(!f.startsWith(root)||!fs.existsSync(f)){r.writeHead(404);return r.end('not found')}
   r.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream','cache-control':'no-store'});
+  if(process.env.FAR&&p==='/index.html')return r.end(fs.readFileSync(f,'utf8').replace('data-far=""',`data-far="${process.env.FAR}"`)); // to try the online setup here
   fs.createReadStream(f).pipe(r);
 }).listen(PORT,'127.0.0.1',()=>console.log('http://localhost:'+PORT));
