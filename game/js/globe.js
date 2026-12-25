@@ -3,8 +3,8 @@ import * as THREE from 'three';import {fsMat,draw,rt} from './gpu.js';import {PL
 const D=Math.PI/180,V=THREE.Vector3;const ll=(la,lo,r=1)=>new V(r*Math.cos(la*D)*Math.sin(lo*D),r*Math.sin(la*D),r*Math.cos(la*D)*Math.cos(lo*D));
 export class Globe{
   constructor(r){this.r=r;this.scene=new THREE.Scene();this.cam=new THREE.PerspectiveCamera(30,1,.001,60);this.ids=Object.keys(PLACES);this.sel=0;this.lon=-100;this.lat=24;this.vx=0;this.dist=5.2;this.t=0;this.dive=0;this.ready=false;this.sunL=ll(12,-150)}
-  async load(){
-    const L=new THREE.TextureLoader(),get=f=>L.loadAsync('data/'+f).then(t=>{t.colorSpace=THREE.NoColorSpace;t.wrapS=THREE.RepeatWrapping;t.anisotropy=8;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t});const[d,n,e]=await Promise.all(['earth-day.jpg','earth-night.jpg','earth-extra.jpg'].map(get));
+  async load(small){
+    const L=new THREE.TextureLoader(),get=f=>L.loadAsync('data/'+f).then(t=>{t.colorSpace=THREE.NoColorSpace;t.wrapS=THREE.RepeatWrapping;t.anisotropy=8;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;return t});const[d,n,e]=await Promise.all(['earth-day','earth-night','earth-extra'].map(f=>get(f+(small?'-s':'')+'.jpg')));
     const u=this.u={d:{value:d},n:{value:n},e:{value:e},sun:{value:this.sunL.clone().normalize()},t:{value:0}};
     this.earth=new THREE.Mesh(new THREE.SphereGeometry(1,160,96).rotateY(-Math.PI/2),new THREE.ShaderMaterial({uniforms:u,vertexShader:'varying vec3 p;varying vec2 q;void main(){p=(modelMatrix*vec4(position,1.)).xyz;q=uv;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
       fragmentShader:`varying vec3 p;varying vec2 q;uniform sampler2D d,n,e;uniform vec3 sun;uniform float t;

@@ -10,9 +10,16 @@ export function fsMat(frag,uniforms={},defines={}){
 }
 export function draw(r,mat,target=null,layer){quad.material=mat;r.setRenderTarget(target,layer);r.render(scene,cam)}
 export function rt(w,h,o={}){return new THREE.WebGLRenderTarget(Math.max(1,w|0),Math.max(1,h|0),{type:THREE.HalfFloatType,depthBuffer:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,...o})}
+const early=new Map();
+/** Starts downloading files before they are needed. A failed one is forgotten, so the next try starts again. */
+export function warm(urls){for(const url of urls)if(!early.has(url)){const d={got:0,all:0};d.p=(async()=>{const a=await fetch(url);if(!a.ok)throw Error(url+' '+a.status);d.all=+a.headers.get('content-length')||0;if(!a.body)return a.blob();const L=[],rd=a.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;L.push(value);d.got+=value.length}d.done=true;return new Blob(L)})();d.p.catch(()=>early.delete(url));early.set(url,d)}}
+/** How much of these files has arrived, 0 to 1, or null when that can't be told. */
+export function warmed(urls){let g=0,a=0;for(const u of urls){const d=early.get(u);if(!d)continue;if(!d.all&&!d.done)return null;g+=d.got;a+=d.done?d.got:d.all}return a?Math.min(1,g/a):null}
+/** The file itself, from the early download if there is one. */
+export async function take(url){warm([url]);const b=await early.get(url).p;early.delete(url);return b}
 /** Reads a PNG as raw RGB bytes, untouched by colour management. */
 export async function pngBytes(url){
-  const b=await(await fetch(url)).blob(),im=await createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'}),w=im.width,h=im.height;
+  const b=await take(url),im=await createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'}),w=im.width,h=im.height;
   const c=new OffscreenCanvas(w,Math.min(h,1024)),x=c.getContext('2d',{willReadFrequently:true}),out=new Uint8Array(w*h*3);
   for(let y=0;y<h;y+=1024){const n=Math.min(1024,h-y);x.drawImage(im,0,y,w,n,0,0,w,n);const d=x.getImageData(0,0,w,n).data;for(let i=0,o=y*w*3,e=w*n*4;i<e;i+=4){out[o++]=d[i];out[o++]=d[i+1];out[o++]=d[i+2]}}
   im.close();return{w,h,rgb:out};

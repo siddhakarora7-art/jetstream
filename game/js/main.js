@@ -1,7 +1,8 @@
 // The game itself: globe, ready room, race, results. Everything else is a part this file plugs together.
-import * as THREE from 'three';import {Stage} from './stage.js';import {Globe} from './globe.js';import {Course,COURSES} from './course.js';import {Race,TIERS,starTimes} from './race.js';import {PLANES} from './planes.js';import {PLACES} from './places.js';import {Input} from './input.js';import {Sound} from './audio.js';import {VIEWS} from './camera.js';import {WINDOW} from './boost.js';import {sights} from './sights.js';import {save,store,total,key,ghostSave,ghostLoad} from './save.js';import {clamp,lerp,damp,smooth,fmtTime} from './util.js';
+import * as THREE from 'three';import {Stage} from './stage.js';import {Globe} from './globe.js';import {warm,warmed} from './gpu.js';import {Course,COURSES} from './course.js';import {Race,TIERS,starTimes} from './race.js';import {PLANES} from './planes.js';import {PLACES} from './places.js';import {Input} from './input.js';import {Sound} from './audio.js';import {VIEWS} from './camera.js';import {WINDOW} from './boost.js';import {sights} from './sights.js';import {save,store,total,key,ghostSave,ghostLoad} from './save.js';import {clamp,lerp,damp,smooth,fmtTime} from './util.js';
 const $=s=>document.querySelector(s),el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e},star=on=>`<svg class="st${on?' on':''}" viewBox="0 0 24 24"><use href="#star"/></svg>`,wait=ms=>new Promise(r=>setTimeout(r,ms)),V=THREE.Vector3;
 const FREE={id:'free',name:'Free Flight',free:true,txt:''},EVENTS=[...TIERS,FREE],IDS=Object.keys(PLACES),S=save.set,phone=matchMedia('(pointer:coarse)').matches||(location.hostname==='localhost'&&location.search.includes('phone')),calmSys=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const FILES={canyon:['data/canyon.png'],everest:['data/everest.png'],newyork:['data/newyork.json','data/newyork.png','data/shore.png']};
 const EDGE={canyon:[13600,4600],everest:[18800,10800],newyork:[8300,2100]},ORD=['','1st','2nd','3rd','4th','5th','6th','7th'],WORD=['','First','Second','Third','Fourth','Fifth','Sixth','Seventh'];
 let st,globe,sound=new Sound(),inp,state='boot',busy=true,race=null,course=null,event=0,plane=0,place=0,paused=false,ramp=1,intro=0,orbit=0,spots=[],resT=0,rivKey='',ghostS=null,lastRace=null,diveTo=0,seenT=9,riseT=0;
 const say=t=>{const m=$('#msg');m.textContent=t;m.classList.add('on')},go=s=>{state=s;document.body.dataset.s=s};
@@ -12,7 +13,7 @@ async function boot(){
   const cv=$('#view');if(!document.createElement('canvas').getContext('webgl2'))return say('This browser can\u2019t draw the game. Try a recent Chrome, Safari, Edge or Firefox.');
   if(phone)document.body.classList.add('touch');place=clamp(save.place|0,0,IDS.length-1);plane=open_(save.plane|0)?save.plane|0:0;if(calmSys&&!save.seen.calm){S.calm=true;save.seen.calm=1}
   const bar=v=>$('#load i').style.transform=`scaleX(${v})`;
-  try{st=new Stage(cv,{land:phone?2048:4096,phone});bar(.25);await st.init();bar(.4);document.fonts?.load('700 20px "B612 Mono"').catch(()=>{});globe=new Globe(st.r);await globe.load();bar(1)}catch(e){console.error(e);return say('The game didn\u2019t load. Check your connection, then reload the page.')}
+  try{st=new Stage(cv,{land:phone?2048:4096,phone});bar(.25);await st.init();bar(.4);document.fonts?.load('700 20px "B612 Mono"').catch(()=>{});globe=new Globe(st.r);await globe.load(phone);bar(1)}catch(e){console.error(e);return say('The game didn\u2019t load. Check your connection, then reload the page.')}
   cv.addEventListener('webglcontextlost',e=>{e.preventDefault();busy=true;say('Your device ran out of room for the graphics. Reload the page to carry on. Your stars are saved.')});
   inp=new Input(cv,press);inp.bindTouch($('#zone'),$('#knob'),document.querySelectorAll('#touch .tb'));for(const e of['pointerdown','keydown','touchend'])addEventListener(e,()=>sound.start(),{passive:true});Object.assign(sound.vol,{music:S.music,engine:S.engine,fx:S.fx});
   st.rig.set(VIEWS.includes(S.view)?S.view:'chase');globe.focus(place,true);ui();settings();apply();count();pickPlace(place,true);go('globe');busy=false;await wait(60);$('#load').classList.add('off');
@@ -31,7 +32,7 @@ function ui(){
   let d=null,mv=0;const cv=$('#view');cv.addEventListener('pointerdown',e=>{if(state!=='globe')return;d=[e.clientX,e.clientY];mv=0});addEventListener('pointermove',e=>{if(!d||state!=='globe')return;const x=e.clientX-d[0],y=e.clientY-d[1];mv+=Math.abs(x)+Math.abs(y);if(mv>5)globe.drag(x,y);d=[e.clientX,e.clientY]});addEventListener('pointerup',e=>{if(d&&mv<=5&&state==='globe'){const i=globe.pick(e.clientX,e.clientY,innerWidth,innerHeight);if(i>=0)i===place?dive():pickPlace(i)}d=null});
   $('#keys').innerHTML=[['Arrows or WASD','Steer. Up climbs.'],['Space','Boost. Press again in the gold band for a bigger one.'],['Q and E','Barrel roll'],['Shift','Brake for tight turns'],['C','Change view'],['R','Start over'],['Controller','Left stick steers, A boosts, bumpers roll, left trigger brakes']].map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('');
 }
-function pickPlace(i,quiet){place=(i+IDS.length)%IDS.length;save.place=place;[...$('#places').children].forEach((b,k)=>{b.classList.toggle('on',k===place);b.setAttribute('aria-current',k===place)});globe.focus(place,quiet);if(!quiet)sound.fx('pick');store()}
+function pickPlace(i,quiet){place=(i+IDS.length)%IDS.length;save.place=place;[...$('#places').children].forEach((b,k)=>{b.classList.toggle('on',k===place);b.setAttribute('aria-current',k===place)});globe.focus(place,quiet);if(!quiet)sound.fx('pick');if(st.id!==place_())warm(FILES[place_()]);store()}
 function pickEvent(i,quiet){event=(i+EVENTS.length)%EVENTS.length;if(!quiet)sound.fx('tap');room()}
 function pickPlane(i,quiet){plane=(i+PLANES.length)%PLANES.length;if(open_(plane)){save.plane=plane;store()}st.setPlane(plane);if(race&&state==='room')race.plane=PLANES[plane];if(!quiet)sound.fx('tap');room()}
 const found=()=>spots.filter(s=>save.seen[place_()+'.'+s.name]).length;
@@ -44,8 +45,8 @@ function room(){
 }
 async function dive(){if(state!=='globe'||busy)return;go('dive');globe.focus(place);sound.start();sound.fx('dive');diveTo=1}
 async function arrive(){
-  busy=true;cloud(true);await wait(190);try{if(st.id!==place_()){await st.load(place_(),()=>wait(0));course=null}}catch(e){console.error(e);return say('The map didn\u2019t load. Check your connection, then reload the page.')}
-  spots=sights(place_(),st.meta);globe.free_();st.setPlane(plane);toRoom(true);
+  busy=true;cloud(true);const id=place_(),note=$('#cloud p');let say_=0;if(st.id!==id){const t0=performance.now();say_=setInterval(()=>{if(performance.now()-t0<900)return;const k=warmed(FILES[id]);note.textContent=`Loading ${PLACES[id].name}${k!==null&&k<1?` ${k*100|0}%`:''}`},150)}await wait(190);try{if(st.id!==id){await st.load(id,()=>wait(0));course=null}}catch(e){clearInterval(say_);note.textContent='';cloud(false);console.error(e);return say('The map didn\u2019t load. Check your connection, then reload the page.')}
+  clearInterval(say_);note.textContent='';spots=sights(place_(),st.meta);globe.free_();st.setPlane(plane);toRoom(true);
   // draw each view once behind the cloud, so nothing hitches later
   const v=st.rig.view;for(const q of['cockpit','chase']){st.rig.set(q);race.step(1/60,{x:0,y:0});st.frame(1/60,race,{});await wait(0)}st.rig.set(v);last=0;busy=false;await wait(120);cloud(false);
 }

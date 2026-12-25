@@ -11,9 +11,10 @@ export function readPNG(file){
 }
 const T=(()=>{const t=new Uint32Array(256);for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[i]=c>>>0}return t})();
 const crc=b=>{let c=~0;for(const x of b)c=T[(c^x)&255]^(c>>>8);return(~c)>>>0};
-export function writePNG(file,w,h,rgb){
+/** plain: keep the bytes as they are, for data that is already packed. */
+export function writePNG(file,w,h,rgb,plain=false){
   const s=w*3,o=Buffer.alloc((s+1)*h);
-  for(let y=0;y<h;y++){o[y*(s+1)]=4;for(let x=0;x<s;x++){const a=x>=3?rgb[y*s+x-3]:0,u=y?rgb[(y-1)*s+x]:0,c=x>=3&&y?rgb[(y-1)*s+x-3]:0,e=a+u-c,A=Math.abs(e-a),B=Math.abs(e-u),C=Math.abs(e-c);o[y*(s+1)+1+x]=rgb[y*s+x]-(A<=B&&A<=C?a:B<=C?u:c)}}
+  for(let y=0;y<h;y++){if(plain){rgb.copy(o,y*(s+1)+1,y*s,y*s+s);continue}o[y*(s+1)]=4;for(let x=0;x<s;x++){const a=x>=3?rgb[y*s+x-3]:0,u=y?rgb[(y-1)*s+x]:0,c=x>=3&&y?rgb[(y-1)*s+x-3]:0,e=a+u-c,A=Math.abs(e-a),B=Math.abs(e-u),C=Math.abs(e-c);o[y*(s+1)+1+x]=rgb[y*s+x]-(A<=B&&A<=C?a:B<=C?u:c)}}
   const ck=(t,d)=>{const q=Buffer.alloc(12+d.length);q.writeUInt32BE(d.length,0);q.write(t,4,'latin1');d.copy(q,8);q.writeUInt32BE(crc(q.subarray(4,8+d.length)),8+d.length);return q};
   const H=Buffer.alloc(13);H.writeUInt32BE(w,0);H.writeUInt32BE(h,4);H[8]=8;H[9]=2;
   fs.writeFileSync(file,Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),ck('IHDR',H),ck('IDAT',zlib.deflateSync(o,{level:9})),ck('IEND',Buffer.alloc(0))]));

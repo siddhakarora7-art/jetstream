@@ -1,5 +1,5 @@
 // New York at night: every real building with lit rooms, streets with moving traffic, bridges, landmarks and the rivers around them.
-import * as THREE from 'three';import {pngBytes,rt,G3} from './gpu.js';import {U,use,LIT} from './glsl.js';import {rng,clamp} from './util.js';import {layout,COURSES} from './course.js';
+import * as THREE from 'three';import {pngBytes,take,rt,G3} from './gpu.js';import {U,use,LIT} from './glsl.js';import {rng,clamp} from './util.js';import {layout,COURSES} from './course.js';
 const LAND_Y=3,TSQ=[-455,-880];
 const NIGHT=`uniform sampler2D tNoise;uniform float uLite;const vec3 WARM=vec3(1.,.47,.15),NEUT=vec3(1.,.74,.44),COOL=vec3(.58,.82,1.);
 float h1(float x){return fract(sin(x*127.1+3.7)*43758.5453);}
@@ -30,7 +30,7 @@ vec3 facade(vec3 wp,vec3 N,float u,vec4 b,vec3 V,float D){ // b: seed, height, s
 export class City{
   constructor(ctx,def){this.ctx=ctx;this.def=def;this.group=new THREE.Group();this.mirror=new THREE.Group()}
   async load(tick){
-    const{r,sky,air,post,q}=this.ctx,d=this.def;U.uHalf.value=8000;sky.set(d.sky);air.set(d.air);post.g=d.grade;const[m,b,sh]=await Promise.all([fetch('data/newyork.json').then(x=>x.json()),pngBytes('data/newyork.png'),pngBytes('data/shore.png')]);this.meta=m;
+    const{r,sky,air,post,q}=this.ctx,d=this.def;U.uHalf.value=8000;sky.set(d.sky);air.set(d.air);post.g=d.grade;const[m,b,sh]=await Promise.all([take('data/newyork.json').then(async x=>JSON.parse(await x.text())),pngBytes('data/newyork.png'),pngBytes('data/shore.png')]);this.meta=m;
     const N=m.shore.n,a=new Uint8Array(N*N);for(let i=0;i<N*N;i++)a[i]=sh.rgb[i*3];this.shoreA=a;this.shore=new THREE.DataTexture(a,N,N,THREE.RedFormat,THREE.UnsignedByteType);this.shore.minFilter=this.shore.magFilter=THREE.LinearFilter;this.shore.needsUpdate=true;
     this.G=4;this.gw=4100;this.gh=4100;this.go=-8200;this.grid=new Uint16Array(this.gw*this.gh);this.lite={value:0};this.tops=[];await tick?.(.3);
     this.roadBytes=b.rgb;this.unpack(b.rgb,q.phone);await tick?.(.6);this.roads();this.bridges();this.liberty();await tick?.(.8);this.ground_();this.makeWater();this.trees();

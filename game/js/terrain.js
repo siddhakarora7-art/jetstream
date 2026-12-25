@@ -1,12 +1,12 @@
 // Real land. Loads a height picture, sharpens it into cliffs and ledges, bakes sun shadow and sky light, and draws it with detail that follows the camera.
-import * as THREE from 'three';import {fsMat,draw,rt,G3,pngBytes} from './gpu.js';import {U,use,LIT,LAND} from './glsl.js';import {clamp} from './util.js';
+import * as THREE from 'three';import {fsMat,draw,rt,G3,pngBytes} from './gpu.js';import {U,use,LIT,LAND} from './glsl.js';import {unpack} from './heights.js';import {clamp} from './util.js';
 const RG=(n,o={})=>rt(n,n,{format:THREE.RGFormat,wrapS:THREE.MirroredRepeatWrapping,wrapT:THREE.MirroredRepeatWrapping,minFilter:THREE.LinearMipmapLinearFilter,generateMipmaps:true,...o});
 const SPLIT='vec2 sp(float h){float r=floor(h/8.)*8.;return vec2(r,h-r);}';
 export class Terrain{
   constructor(r,res=4096){this.r=r;this.res=res;this.group=new THREE.Group()}
   async load(name,meta,style){
-    const {rgb,w}=await pngBytes(`data/${name}.png`),r=this.r,N=this.res;this.meta=meta;this.half=meta.size*meta.mpp/2;U.uHalf.value=this.half;
-    const f=new Float32Array(w*w);for(let i=0;i<w*w;i++)f[i]=(rgb[i*3]*256+rgb[i*3+1])/65535*meta.range+meta.lo;
+    const {rgb}=await pngBytes(`data/${name}.png`),w=meta.size,r=this.r,N=this.res;this.meta=meta;this.half=meta.size*meta.mpp/2;U.uHalf.value=this.half;
+    const f=unpack(rgb,w,meta.step);for(let i=0;i<w*w;i++)f[i]+=meta.lo;
     const src=new THREE.DataTexture(f,w,w,THREE.RedFormat,THREE.FloatType);src.needsUpdate=true;
     // river drawn as a soft line: how close, and how high the water is there
     let rv=null;if(meta.river){const c=new OffscreenCanvas(2048,2048),x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,2048,2048);x.lineCap='round';const s=2048/(2*this.half),P=meta.river.map(q=>[q[0]*s+1024,q[1]*s+1024,q[2]]);

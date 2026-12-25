@@ -1,6 +1,6 @@
 // Turns downloaded height tiles into one compact height picture per place, plus the river line for the canyon.
 // Usage: node tools/bake-terrain.mjs <raw folder> <preview folder>
-import fs from 'node:fs';import path from 'node:path';import {readPNG,writePNG} from './png.mjs';
+import fs from 'node:fs';import path from 'node:path';import {readPNG,writePNG} from './png.mjs';import {pack,STEP} from './heights.mjs';
 const [raw,prev]=process.argv.slice(2),out=path.join(import.meta.dirname,'../game/data');
 const lon2x=(l,n)=>(l+180)/360*n,lat2y=(a,n)=>{const r=a*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n},y2lat=(y,n)=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
 const meta={};
@@ -12,7 +12,6 @@ for(const name of['canyon','everest']){
   let lo=1e9,hi=-1e9;for(const v of h){lo=Math.min(lo,v);hi=Math.max(hi,v)}
   const at=(la,lo)=>{const i=Math.round((lon2x(lo,n)-x0)*256),j=Math.round((lat2y(la,n)-y0)*256);return[i,j]};
   const m=meta[name]={size:N,mpp:+mpp.toFixed(4),lo:Math.floor(lo),range:Math.ceil(hi)-Math.floor(lo),lat:+lat.toFixed(6),lon:+lon.toFixed(6)};
-  const B=new Uint8Array(N*N);
   if(name==='canyon'){ // follow the Colorado: cheapest low path from the east edge to the west edge, on a half-size grid
     const S=2,M=N/S,c=new Float32Array(M*M);for(let j=0;j<M;j++)for(let i=0;i<M;i++){let q=1e9;for(let b=0;b<S;b++)for(let a=0;a<S;a++)q=Math.min(q,h[(j*S+b)*N+i*S+a]);c[j*M+i]=q}
     const low=col=>{let b=0;for(let j=1;j<M;j++)if(c[j*M+col]<c[b*M+col])b=j;return b*M+col},s=low(M-1),e=low(0);
@@ -26,8 +25,7 @@ for(const name of['canyon','everest']){
     m.river=path_.filter((_,i)=>i%4===0||i===path_.length-1).map(p=>{const i=path_.indexOf(p);return[+((p[0]-N/2)*mpp).toFixed(1),+((p[1]-N/2)*mpp).toFixed(1),+sm[i].toFixed(1)]});
     console.log('river points',m.river.length,'level',m.river[0][2],'to',m.river.at(-1)[2]);
   }
-  const rgb=Buffer.alloc(N*N*3);for(let i=0;i<N*N;i++){const v=Math.round((h[i]-m.lo)/m.range*65535);rgb[i*3]=v>>8;rgb[i*3+1]=v&255;rgb[i*3+2]=B[i]}
-  writePNG(path.join(out,name+'.png'),N,N,rgb);
+  m.step=STEP;pack(path.join(out,name+'.png'),h.map(v=>v-m.lo),N);
   // shaded preview, half size
   const M=N/2,pv=Buffer.alloc(M*M*3),riv=new Set((m.river||[]).flatMap(r=>{const i=Math.round((r[0]/mpp+N/2)/2),j=Math.round((r[1]/mpp+N/2)/2);return[j*M+i,j*M+i+1,j*M+M+i]}));
   for(let j=0;j<M;j++)for(let i=0;i<M;i++){const a=h[j*2*N+i*2],dx=(h[j*2*N+Math.min(N-1,i*2+2)]-a)/(2*mpp),dy=(h[Math.min(N-1,j*2+2)*N+i*2]-a)/(2*mpp),s=Math.max(0,(.6+dx*.7+dy*.7)/Math.hypot(1,dx,dy))*200+20,t=(a-m.lo)/m.range,q=(j*M+i)*3;pv[q]=Math.min(255,s*(.7+.5*t));pv[q+1]=Math.min(255,s*(.7+.3*t));pv[q+2]=Math.min(255,s*.75);if(riv.has(j*M+i)){pv[q]=0;pv[q+1]=160;pv[q+2]=255}}
