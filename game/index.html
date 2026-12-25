@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Jetstream</title>
+<meta name="claude:search" content="Jetstream is an arcade air racing game in 3D, like Asphalt but with planes. Spin a globe, dive to the Grand Canyon at sunset, the Himalayas at dawn or New York at night, and race six rivals or fly free. It has a full cockpit view and outside cameras, boost, barrel rolls, five planes to unlock, stars and a ghost of your best run. Plays with keyboard, controller or touch.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#04070f">
+<meta name="description" content="Race planes through the real Grand Canyon, the Himalayas and New York at night. Full cockpit. Plays in your browser.">
+<meta property="og:type" content="website"><meta property="og:title" content="Jetstream"><meta property="og:description" content="Race planes through the real Grand Canyon, the Himalayas and New York at night. Full cockpit. Plays in your browser."><meta property="og:url" content="https://siddhakarora7-art.github.io/jetstream/"><meta property="og:image" content="https://siddhakarora7-art.github.io/jetstream/cover.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="app.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Jetstream">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anybody:ital,wdth,wght@1,50..150,400..900&family=B612:wght@400;700&family=B612+Mono:wght@700&display=swap">
+<link rel="stylesheet" href="css/ui.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body data-s="boot">
+<canvas id="view" aria-label="The view from your flight"></canvas>
+<div id="cloud" aria-hidden="true"></div>
+<div id="tags" aria-hidden="true"></div>
+
+<header id="top">
+  <button id="back" class="quiet">Globe</button>
+  <h1 id="brand">Jetstream</h1>
+  <p id="stars" class="starcount"><svg class="st on" viewBox="0 0 24 24"><use href="#star"/></svg><span></span></p>
+  <button id="opts" class="quiet">Settings</button>
+</header>
+
+<main id="globe">
+  <nav id="places" aria-label="Places"></nav>
+  <button id="go" class="fin">Fly there</button>
+</main>
+
+<main id="room">
+  <h2 id="rname"></h2>
+  <div id="events" role="radiogroup" aria-label="What to fly"></div>
+  <section id="hangar" aria-label="Your plane">
+    <div class="swap"><button id="prev" aria-label="Previous plane"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button><div><h3 id="pname"></h3><p id="pkind"></p></div><button id="next" aria-label="Next plane"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button></div>
+    <dl id="pstats"></dl>
+  </section>
+  <button id="race" class="fin">Race</button>
+</main>
+
+<div id="hud" aria-hidden="true">
+  <div id="rank"><b></b><i></i><span></span></div>
+  <div id="line"><i class="done"></i></div>
+  <div id="clock"><b></b><span></span></div>
+  <div id="pops"></div>
+  <div id="sight"></div>
+  <div id="boost"><div class="burn"><i class="gold"></i><i class="mk"></i></div><div class="tank"><i></i></div><div class="lv"><i></i><i></i><i></i></div></div>
+  <div id="speed"><b></b><span></span></div>
+  <div id="hint"></div>
+  <div id="big"></div>
+</div>
+<div id="touch"><div id="zone"></div><div id="knob"><i></i></div>
+  <button data-k="boost" class="tb b1">Boost</button><button data-k="brake" class="tb b2">Brake</button><button data-k="rl" class="tb b3" aria-label="Roll left"><svg viewBox="0 0 24 24"><path d="M5 9a8 8 0 1 1-1 6M5 3v6h6"/></svg></button><button data-k="rr" class="tb b4" aria-label="Roll right"><svg viewBox="0 0 24 24"><path d="M19 9a8 8 0 1 0 1 6M19 3v6h-6"/></svg></button>
+  <button data-k="view" class="tb b5">View</button><button data-k="pause" class="tb b6">Pause</button></div>
+
+<main id="result">
+  <div class="sheet"><h2 id="rtitle"></h2><p id="rsub"></p><div id="rstars"></div><dl id="rstats"></dl><div id="unlock"></div>
+  <div class="acts"><button id="again" class="fin">Race again</button><button id="nextev" class="plain">Next race</button><button id="toroom" class="plain">Races and planes</button></div></div>
+</main>
+
+<dialog id="pause"><h2>Paused</h2><div class="acts"><button id="resume" class="fin">Keep flying</button><button id="restart" class="plain">Start over</button><button id="popts" class="plain">Settings</button><button id="leave" class="plain">Leave</button></div><div id="keys"></div></dialog>
+<dialog id="settings"><h2>Settings</h2><form method="dialog" id="sform"></form><details><summary>Where the world comes from</summary><p>Mountains and canyons: Terrain Tiles on AWS, from USGS and SRTM height surveys. New York buildings, streets and shoreline: NYC Open Data. Earth by day and night: NASA. Clouds on the globe: Solar System Scope, CC BY 4.0, through three.js. Drawn with three.js (MIT licence). The planes and pilots are made up. Midtown rooftops under the race line are trimmed, and the bridges are raised, so you can fly through.</p></details><button id="sclose" class="fin">Done</button></dialog>
+<div id="msg" role="alert"></div>
+<div id="load"><p>Jetstream</p><i></i></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="star" viewBox="0 0 24 24"><path d="M12 1.6 15.2 8.7l7.7.8-5.8 5.1 1.7 7.6L12 18.2l-6.8 4 1.7-7.6L1.1 9.5l7.7-.8z"/></symbol></svg>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

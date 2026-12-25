@@ -1,0 +1,19 @@
+// Dev only: flies the real game through its real controls. Not published.
+import {autopilot} from './course.js';
+export async function robot(){Object.defineProperty(document,'hidden',{configurable:true,get:()=>false});const J=window.J,read=J.s.inp.read.bind(J.s.inp);let on=true,o={};J.s.inp.read=(dt,inv)=>{const i=read(dt,inv),r=J.s.race;if(!on||!r||J.s.state!=='race'||J.s.paused)return i;const a=autopilot(r.f,r.course,r.s),b=r.b;return{...a,look:0,boost:b.lvl?(b.t/b.dur>.72&&b.t/b.dur<.8):b.tank>.6,...o}};
+  window.bot={set on(v){on=v},set o(v){o=v},run(n,dt=1/60){for(let k=0;k<n;k++)J.frame(dt);const r=J.s.race;return{st:J.s.state,race:r?.state,s:r?.s|0,pl:r?.place,t:+(r?.time||0).toFixed(1),err:(window.__err||'').slice(0,800)}},
+    /** Rules at full speed, drawing only now and then. */
+    fast(sec){const n=sec*60;for(let k=0;k<n;k++){const r=J.s.race;if(!r||J.s.state!=='race'||r.state==='done')break;if(k%30===0)J.frame(1/60);else J.step(1/60,J.s.inp.read(1/60,false))}return this.run(1)},
+    async into(p){if(J.s.state==='globe'){J.pickPlace(p,true);J.dive()}let k=0;while(J.s.state==='dive'&&!J.s.busy&&k++<600)J.frame(1/60);for(let i=0;i<300&&(J.s.busy||J.s.state!=='room');i++)await new Promise(r=>setTimeout(r,100));return[J.s.state,(window.__err||'').slice(0,800)]}}}
+/** Dev only: how long a frame takes on the graphics chip, whole and with parts switched off. */
+export function cost(n=24){const{st}=window.J.s,gl=st.r.getContext(),px=new Uint8Array(4),rd=()=>{st.r.setRenderTarget(null);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)};const go=()=>{window.J.frame(1/60);rd();const a=performance.now();for(let i=0;i<n;i++)window.J.frame(1/60);rd();return+((performance.now()-a)/n).toFixed(1)};const o={size:[st.W,st.H],all:go()};
+  const A=st.air,P=st.post,hide=(k,ob)=>{const v=ob.visible;ob.visible=false;o['no '+k]=go();ob.visible=v};const cl=A.u.cl.value.w;A.u.cl.value.w=0;o['no clouds']=go();A.u.cl.value.w=cl;hide('place',st.place.group);hide('rivals+fx',st.fx.g);const ren=A.render&&A.render.bind(A);
+  const s=st.scale;st.scale=.7;o['at 70%']=go();st.scale=.5;o['at 50%']=go();st.scale=s;go();o.calls=st.r.info.render.calls;o.tris=st.r.info.render.triangles;let c=performance.now();for(let i=0;i<60;i++)window.J.step(1/60,{x:0,y:0});o.rules=+((performance.now()-c)/60).toFixed(2);return o}
+/** Dev only: visit places again and again and fly every event; reports errors, crashes and leftover graphics memory. */
+export async function soak(rounds,events=[0,1,2,3,4],wild=false){const J=window.J,out=[],mem=()=>{const m=J.s.st.r.info.memory;return m.geometries+'g/'+m.textures+'t/'+J.s.st.r.info.programs.length+'p'};let sd=5;const R=()=>(sd=(sd*16807)%2147483647)/2147483647;
+  for(const p of rounds){if(J.s.state!=='globe'){J.toRoom();await J.rise();for(let i=0;i<50&&J.s.busy;i++)await new Promise(r=>setTimeout(r,50));for(let i=0;i<70;i++)J.frame(1/60)}await window.bot.into(p);
+    for(const e of events){J.pickPlane((p+e)%5,true);if(J.s.plane&&!wild){}J.pickEvent(e,true);const st=Object.assign({},J.s.save.stars);J.s.save.stars._=99;J.start();delete J.s.save.stars._;let bad=0,cr=0,nan=0,t=performance.now();
+      if(wild||e===4){let q={};for(let k=0;k<60*50;k++){if(k%18===0)q={x:R()*2-1,y:R()*1.6-.7,roll:R()<.1?1:0,brake:R()<.1?1:0,boost:R()<.2};const inp={...q};q.roll=0;q.boost=false;if(k%25===0)J.frame(1/60);else J.step(1/60,inp);const r=J.s.race,f=r.f;if(![...f.p,...f.v,f.yaw,f.pitch,f.roll].every(Number.isFinite))nan++;if(r.respawn<=0&&f.p[1]<J.s.st.place.ground(f.p[0],f.p[2])-1)bad++}}
+      else{window.bot.run(30);window.bot.fast(150)}
+      const r=J.s.race;out.push(`${p}/${e} pl${r.place} t${r.time.toFixed(0)} cr${r.crashes} under${bad} nan${nan} top${(r.top*3.6)|0} ${(performance.now()-t)|0}ms${window.__err?' ERR '+window.__err.slice(0,200):''}`);if(J.s.state==='race')window.bot.run(2);J.s.save.stars=st}
+    out.push('memory after place '+p+': '+mem())}return out}

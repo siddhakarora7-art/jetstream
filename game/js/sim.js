@@ -1,0 +1,10 @@
+// Dev only: races with pretend pilots of different skill, rules only. Not published.
+import {autopilot} from './course.js';import {Race} from './race.js';import {PLANES} from './planes.js';import {rng} from './util.js';
+/** skill: 0 clumsy, 1 steady, 2 expert */
+export function sim(course,world,plane,tier,skill,seed=1){const R=rng(seed*31+skill),r=new Race({course,plane:PLANES[plane],tier,world,seed}),log=[],w={x:0,y:0,t:0,lat:0};let press=0,first=null,lead=0,min=99;const amp=[.42,.16,0][skill];
+  for(let k=0;k<60*240&&r.state!=='done';k++){const dt=1/60;w.t-=dt;if(w.t<0){w.t=.4+R()*.9;w.x=(R()*2-1)*amp;w.y=(R()*2-1)*amp*.6;w.lat=(R()*2-1)*[34,16,0][skill]}const a=autopilot(r.f,course,r.s,{lat:w.lat}),b=r.b;let boost=false;press-=dt;
+    if(b.lvl){const q=b.t/b.dur;if(skill===2)boost=q>.72&&q<.8;else if(skill===1&&press<0&&q>.55+R()*.5){boost=true;press=.5}}else if(b.tank>[.75,.6,.6][skill]&&press<0&&(skill===2||R()<.03)){boost=true;press=.4}
+    const roll=skill&&r.time>4&&R()<[0,.0022,.0032][skill]?1:0;r.step(dt,{x:a.x+w.x,y:a.y+w.y,brake:skill?a.brake:0,roll,boost});if(r.state==='run'){if(r.place===1){first??=r.time;lead+=dt}min=Math.min(min,r.place);if(k%(60*10)===0)log.push(r.place)}}
+  const nx=Math.min(...r.rivals.map(q=>q.done?-(r.finishTime-q.done):(r.s-q.s)/300));return{pl:r.place,t:+r.finishTime?.toFixed(1),lead1:first&&+first.toFixed(0),led:+(lead/r.time*100).toFixed(0),margin:+nx.toFixed(1),cr:r.crashes,rings:r.stat.gate+r.stat.perfect,best:r.best,log:log.join('')}}
+/** Every plane, race type and skill on one place, several seeds each, as short lines. */
+export function table(course,rev,world,planes=[0,2,4],seeds=3){const o=[];for(const pl of planes)for(const t of[0,1,2]){let l=`p${pl} t${t} `;for(const sk of[0,1,2]){const rs=[];for(let s=1;s<=seeds;s++)rs.push(sim(t===1?rev:course,world,pl,t,sk,s));l+=`| ${['clumsy','steady','expert'][sk]} P${rs.map(r=>r.pl).join('')} 1st@${rs.map(r=>r.lead1??'-').join('/')} m${rs.map(r=>r.margin).join('/')} c${rs.map(r=>r.cr).join('')} ${rs[0].t}s ring${rs[0].rings} ${rs[0].log} `}o.push(l)}return o.join('\n')}
