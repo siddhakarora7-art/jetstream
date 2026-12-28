@@ -31,11 +31,14 @@ export class Land{
   ground(x,z){return this.t.ground(x,z)}
   sun(x,y,z){return this.t.sun(x,y,z)}
   blocked(){return false}
-  /** Is this spot over the river? */
-  wet(x,z){const R=this.ctx.meta[this.id].river;if(!R)return false;let i=this._w||0;const d=k=>(R[k][0]-x)**2+(R[k][1]-z)**2;for(let n=0;n<R.length;n++){const a=i>0?d(i-1):1e12,b=i<R.length-1?d(i+1):1e12,c=d(i);if(a<c&&a<=b)i--;else if(b<c)i++;else break}this._w=i;return d(i)<75*75&&this.ground(x,z)<R[i][2]}
+  /** The river's height at a spot, or far below everything if the spot is not over the river. */
+  water(x,z){
+    const R=this.ctx.meta[this.id].river;if(!R)return-1e9;const near=this._q&&Math.abs(x-this._q[0])+Math.abs(z-this._q[1])<260,a=near?Math.max(0,this._w-5):0,b=near?Math.min(R.length-2,this._w+5):R.length-2;let bd=1e12,lv=0;
+    for(let i=a;i<=b;i++){const p=R[i],q=R[i+1],dx=q[0]-p[0],dz=q[1]-p[1],t=Math.max(0,Math.min(1,((x-p[0])*dx+(z-p[1])*dz)/(dx*dx+dz*dz))),d=(p[0]+dx*t-x)**2+(p[1]+dz*t-z)**2;if(d<bd){bd=d;lv=p[2]+(q[2]-p[2])*t;this._w=i}}
+    this._q=[x,z];return bd<92*92&&this.t.ground(x,z)<lv?lv:-1e9}
+  wet(x,z){return this.water(x,z)>-1e8}
   /** Height of the water here, or far below everything where there is none. Only places with water have this. */
   river_(){this.sea=(x,z)=>this.water(x,z)}
-  water(x,z){return this.wet(x,z)?this.ctx.meta[this.id].river[this._w][2]:-1e9}
   update(cam,camera,size){this.t.update(cam);this.shade?.update(cam,camera.getWorldDirection(this.fw||=new THREE.Vector3()),(x,z)=>this.t.ground(x,z));this.px.value=size.h/(2*Math.tan(camera.fov*Math.PI/360));for(const p of this.ports)p.update(U.uTime.value,cam)}
   dispose(){this.shade?.dispose();for(const p of this.ports||[])p.dispose();this.t?.dispose();this.sc?.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});this.river?.geometry.dispose();this.river?.material.dispose()}
 }

@@ -13,7 +13,7 @@ export function stepFree(s,inp,dt,w,d,boost,assist,fields=[]){
   s.fl=damp(s.fl||0,s.sea||!s.gnd&&wet?1:s.gnd?Math.round(s.fl||0):0,5,dt);
   if(!s.gnd&&!s.gear){s.thr=damp(s.thr||0,1,3,dt);return stepFlight(s,inp,dt,w,d,boost,assist)}
   s.crash=0;s.scrape=0;s.rolled=0;const n=Math.max(1,Math.ceil(dt*120-1e-6)),h=dt/n;
-  for(let i=0;i<n&&!s.crash;i++)s.sea?sail(s,inp,h,w,stand(d),boost):s.gnd?roll(s,inp,h,w,d,fields):glide(s,inp,h,w,d,assist,fields);
+  for(let i=0;i<n&&!s.crash;i++)s.sea?sail(s,inp,h,w,stand(d),boost,assist):s.gnd?roll(s,inp,h,w,d,fields):glide(s,inp,h,w,d,assist,fields);
   if(!s.crash)sense(s,w,d);if(s.gnd){s.air=0;s.low=s.near=0}
   // after a take off the wheels tuck themselves away once you are well clear
   if(!s.gnd&&s.gear&&s.auto&&s.air>150&&s.speed>70){s.gear=0;s.auto=0;s.say.push({t:'gear',on:0})}

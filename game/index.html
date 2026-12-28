@@ -53,15 +53,16 @@
 </div>
 <div id="touch"><div id="zone"></div><div id="knob"><i></i></div>
   <button data-k="boost" class="tb b1">Boost</button><button data-k="brake" class="tb b2">Brake</button><button data-k="rl" class="tb b3" aria-label="Roll left"><svg viewBox="0 0 24 24"><path d="M5 9a8 8 0 1 1-1 6M5 3v6h6"/></svg></button><button data-k="rr" class="tb b4" aria-label="Roll right"><svg viewBox="0 0 24 24"><path d="M19 9a8 8 0 1 0 1 6M19 3v6h-6"/></svg></button>
-  <button data-k="gear" class="tb b7">Wheels</button><button data-k="view" class="tb b5">View</button><button data-k="pause" class="tb b6">Pause</button></div>
+  <button data-k="gear" class="tb b7">Wheels</button><button data-k="map" class="tb b5 b8">Map</button><button data-k="smoke" class="tb b5 b9">Smoke</button><button data-k="view" class="tb b5">View</button><button data-k="pause" class="tb b6">Pause</button></div>
 
 <main id="result">
   <div class="sheet"><h2 id="rtitle"></h2><p id="rsub"></p><div id="rstars"></div><dl id="rstats"></dl><div id="unlock"></div>
   <div class="acts"><button id="again" class="fin">Race again</button><button id="nextev" class="plain">Next race</button><button id="toroom" class="plain">Races and planes</button></div></div>
 </main>
 
-<dialog id="pause"><h2>Paused</h2><div class="acts"><button id="resume" class="fin">Keep flying</button><button id="restart" class="plain">Start over</button><button id="popts" class="plain">Settings</button><button id="leave" class="plain">Leave</button></div><div id="keys"></div></dialog>
-<dialog id="settings"><h2>Settings</h2><form method="dialog" id="sform"></form><details><summary>Where the world comes from</summary><p>Mountains and canyons: Terrain Tiles on AWS, from USGS and SRTM height surveys. New York buildings, streets and shoreline: NYC Open Data. Earth by day and night: NASA. Clouds on the globe: Solar System Scope, CC BY 4.0, through three.js. Drawn with three.js (MIT licence). The planes and pilots are made up. Midtown rooftops under the race line are trimmed, and the bridges are raised, so you can fly through.</p></details><button id="sclose" class="fin">Done</button></dialog>
+<dialog id="pause"><h2>Paused</h2><div class="acts"><button id="resume" class="fin">Keep flying</button><button id="tomap" class="plain">Fly somewhere else</button><button id="restart" class="plain">Start over</button><button id="popts" class="plain">Settings</button><button id="leave" class="plain">Leave</button></div><div id="keys"></div></dialog>
+<dialog id="map"><h2>Fly to</h2><div id="mapl"></div><button id="mclose" class="plain">Keep flying</button></dialog>
+<dialog id="settings"><h2>Settings</h2><form method="dialog" id="sform"></form><details><summary>Where the world comes from</summary><p>Mountains and canyons: Terrain Tiles on AWS, from USGS and SRTM height surveys. New York buildings, streets and shoreline: NYC Open Data. Bora Bora’s shore, reef, houses and piers: © OpenStreetMap contributors, under the Open Database Licence. Earth by day and night: NASA. Clouds on the globe: Solar System Scope, CC BY 4.0, through three.js. Drawn with three.js (MIT licence). The planes and pilots are made up. Midtown rooftops under the race line are trimmed, and the bridges are raised, so you can fly through.</p></details><button id="sclose" class="fin">Done</button></dialog>
 <div id="msg" role="alert"></div>
 <div id="load"><p>Jetstream</p><i></i></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="star" viewBox="0 0 24 24"><path d="M12 1.6 15.2 8.7l7.7.8-5.8 5.1 1.7 7.6L12 18.2l-6.8 4 1.7-7.6L1.1 9.5l7.7-.8z"/></symbol></svg>

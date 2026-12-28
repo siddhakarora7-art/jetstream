@@ -94,3 +94,11 @@ details{margin:18px 0;font-size:15px;color:var(--sky)}summary{cursor:pointer;pad
 .b7{display:none;right:calc(var(--r) + 192px);bottom:calc(var(--b) + 38px);font-size:13px}[data-free] .b7{display:grid}[data-gear="2"] .b7{box-shadow:inset 0 0 0 3px #38e07a}[data-gear="1"] .b7{box-shadow:inset 0 0 0 3px var(--gold)}
 @media (max-height:480px){#events .ports{padding:6px 0 2px;gap:6px}#events .ports button{min-height:34px;padding:4px 10px;font-size:13px}#events .ports i{display:none}}
 .touch[data-free] #hint{margin-left:-34px}
+/* trips, jobs and the map */
+#tags .job{font-size:16px;opacity:0}#tags .job b{color:#8fe9ff}#tags .job.has b{color:#ff8fc4}#tags .job::after{background:#8fe9ff}#tags .job.has::after{background:#ff4aa2}
+.b8,.b9{display:none}[data-free] .b8{display:grid;right:calc(var(--r) + 116px)}[data-free] .b9{display:grid;right:calc(var(--r) + 162px)}
+#map{max-width:min(720px,94vw)}#mapl{display:flex;flex-direction:column;gap:2px;margin:6px 0 16px}#mapl button{display:grid;grid-template-columns:1fr auto;gap:0 18px;text-align:left;padding:10px 14px 10px 0;min-height:52px;color:#ffffffd0;border-left:0 solid var(--line);transition:padding .2s,border-width .2s}#mapl button:hover,#mapl button:focus-visible{color:#fff;border-left-width:7px;padding-left:15px}
+#mapl b{font:850 italic clamp(20px,3vw,30px)/1.05 var(--wide);font-stretch:118%}#mapl small{grid-column:1;font-size:15px;color:var(--sky)}#mapl i{font:400 15px var(--read);align-self:center;grid-row:1/3;grid-column:2;font-variant-numeric:tabular-nums;color:var(--sky)}#mapl .here b{font:700 18px/1.2 var(--read)}#mapl .here{min-height:44px;padding-top:7px;padding-bottom:7px}#mapl p{margin:12px 0 2px;font-size:15px;color:var(--sky)}
+#pause:not(.free) #tomap{display:none}
+@media (max-height:480px){#mapl b{font-size:18px}#mapl button{min-height:40px;padding-top:4px;padding-bottom:4px}#mapl small{display:none}#map h2{font-size:24px;margin:0}}
+#hangar h3,#hangar p,#pstats{text-shadow:0 1px 4px #04070fcc}@media (max-height:480px){#room{background:linear-gradient(90deg,#04070fd9,#04070f80 40%,#04070f59 62%,#04070f8c)}}

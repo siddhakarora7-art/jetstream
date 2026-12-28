@@ -1,7 +1,7 @@
 // Houses, huts on stilts, piers and anchored boats round the lagoon, all where they really are.
 import * as THREE from 'three';import {G3} from './gpu.js';import {use,LIT,LAND,TSH,TSU} from './glsl.js';import {rng,clamp} from './util.js';
 /** Simple shapes with a colour for every corner. t: 0 fixed colour, 1 roof that varies, 2 wall that varies, 3 thatch. */
-class Bits{constructor(){this.P=[];this.N=[];this.C=[]}
+export class Bits{constructor(){this.P=[];this.N=[];this.C=[]}
   add(g,c,t=0){g=g.index?g.toNonIndexed():g;const p=g.attributes.position,n=g.attributes.normal;for(let i=0;i<p.count;i++){this.P.push(p.getX(i),p.getY(i),p.getZ(i));this.N.push(n.getX(i),n.getY(i),n.getZ(i));this.C.push(...c,t)}g.dispose();return this}
   box(x,y,z,w,h,d,c,t){return this.add(new THREE.BoxGeometry(w,h,d).translate(x,y+h/2,z),c,t)}
   cyl(x,y,z,a,b,h,c,n=6,t){return this.add(new THREE.CylinderGeometry(a,b,h,n,1).translate(x,y+h/2,z),c,t)}

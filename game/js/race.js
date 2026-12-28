@@ -13,6 +13,8 @@ export class Race{
   say(t,d={}){this.ev.push({t,...d})}
   /** Sits still on the water where it is. */
   moor(){onWater(this.f,this.world,stand(this.plane));this.f.settled=1;this.f.fl=1;this.f.gear=this.f.gk=1;this.f.land=null}
+  /** Comes in from far away, already flying, with the airfield ahead. */
+  arrive(edge){const q=this.home,f=this.f;let x,z,bd=0;for(const e of q.ends)for(let d=5600;d>=3000&&d>bd;d-=200){const[a,b]=spot(q,e.aim+e.s*d,420);if(Math.max(Math.abs(a),Math.abs(b))<edge-1300){bd=d;x=a;z=b}}if(!bd){const l=Math.hypot(q.x,q.z)||1;x=q.x-q.x/l*4800;z=q.z-q.z/l*4800}let g=q.y;for(let k=0;k<=1;k+=.1)g=Math.max(g,this.world.ground(lerp(x,q.x,k*.6),lerp(z,q.z,k*.6)));const y=g+430,yaw=Math.atan2(q.x-x,-(q.z-z));Object.assign(f,newFlight([x,y,z],yaw,this.plane.speed*.95));Object.assign(f,{gnd:0,sea:0,gear:0,gk:0,fl:0,land:null,auto:0,hop:0,tk:0});this.state='run';this.count=0;this.flew=0;fill(this.b,.6)}
   /** Adds boost and keeps the chain going. */
   earn(kind,v,label){const m=1+Math.min(this.combo,10)*.05;const got=fill(this.b,v*m);this.stat[kind]=(this.stat[kind]||0)+1;this.combo++;this.comboT=4.2;this.best=Math.max(this.best,this.combo);this.say('earn',{kind,label,combo:this.combo,got})}
   step(dt,inp){
@@ -55,7 +57,8 @@ export class Race{
     if(lat<g.r+5){const pf=lat<g.r*.36;this.streak++;g.hit=pf?2:1;this.earn(pf?'perfect':'gate',pf?.13:.085,pf?'Dead centre':'Ring');this.say('gate',{perfect:pf,n:this.gate-1,streak:this.streak})}else{this.streak=0;g.hit=-1;this.say('miss',{n:this.gate-1})}}
   crash(){this.crashes++;this.combo=0;this.b.lvl=0;this.b.tank=clamp(this.b.tank-.12);this.respawn=.95;this.say('crash',{p:[...this.f.p],v:[...this.f.v]})}
   put(){const f=this.f,c=this.course;let p,yaw,pitch;f.gnd=0;f.gear=0;f.gk=0;f.land=null;f.splash=0;f.sea=0;
-    if(this.sunk){const[x,z,y]=this.sunk;this.sunk=null;parkAt(f,[x,0,z],y,this.plane);this.moor();return this.say('back')}
+    if(this.sunk){let[x,z,y]=this.sunk;this.sunk=null;const W=this.world,ok=(a,b)=>W.wet(a,b)&&!W.blocked(a,1.5,b,4),dx=Math.sin(y),dz=-Math.cos(y);for(let d=0;d<=120;d+=12)if(ok(x-dx*d,z-dz*d)){x-=dx*d;z-=dz*d;break}if(!ok(x+dx*45,z+dz*45)||!ok(x+dx*90,z+dz*90))y+=Math.PI; // never left facing a wall
+      parkAt(f,[x,0,z],y,this.plane);this.moor();return this.say('back')}
     if(this.home&&this.far&&this.far.d<4200){const q=this.far.f;this.far=null;if(this.wasG){const k=parked(q);parkAt(f,k.p,k.yaw,this.plane);return this.say('back')}
       const e=endFor(q,f.p,f.yaw),d=1900,[x,z]=spot(q,e.aim+e.s*d,0);Object.assign(f,newFlight([x,Math.max(slopeAt(q,e,d)+14,this.world.ground(x,z)+40),z],e.yaw,84));f.gear=1;f.gk=1;f.gnd=0;f.auto=0;f.thr=.4;f.pitch=-e.deg*.0175*.8;f.v=[Math.sin(f.yaw)*Math.cos(f.pitch),Math.sin(f.pitch),-Math.cos(f.yaw)*Math.cos(f.pitch)].map(v=>v*84);return this.say('back',{again:1})}
     if(this.free){const g=this.world.ground(f.p[0],f.p[2]);p=[f.p[0]-f.v[0]*.6,0,f.p[2]-f.v[2]*.6];p[1]=Math.max(f.p[1],g,this.world.ground(p[0],p[2]))+90;yaw=f.yaw;pitch=.05}else{const a=c.at(Math.max(60,this.s-30));p=[...a.p];yaw=Math.atan2(a.t[0],-a.t[2]);pitch=Math.asin(clamp(a.t[1],-1,1))}Object.assign(f,newFlight(p,yaw,this.plane.speed*.92));f.pitch=pitch;f.v=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)].map(v=>v*f.speed);this.say('back')}

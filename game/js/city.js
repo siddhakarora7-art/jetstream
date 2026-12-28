@@ -151,7 +151,7 @@ export class City{
           o=vec4(c,1.);}`});this.land=new THREE.Mesh(g,m);this.land.frustumCulled=false;this.land.renderOrder=5;this.group.add(this.land);
   }
   wet(x,z){return this.sd(x,z)<0&&isle(x,z)<4&&this.at_(x,z)<30}
-  sea(x,z){return this.wet(x,z)?.05*Math.sin(x*.21+U.uTime.value*1.1)+.04*Math.sin(z*.27-U.uTime.value*.9):-1e9}
+  sea(x,z){return this.wet(x,z)?.12+.05*Math.sin(x*.21+U.uTime.value*1.1)+.04*Math.sin(z*.27-U.uTime.value*.9):-1e9}
   at_(x,z){const i=((x-this.go)/this.G)|0,j=((z-this.go)/this.G)|0;return i<0||j<0||i>=this.gw||j>=this.gh?0:this.grid[j*this.gw+i]}
   makeWater(){
     this.refl=rt(8,8,{depthBuffer:true,generateMipmaps:false});this.rc=new THREE.PerspectiveCamera();this.rs=new THREE.Scene();this.rs.matrixWorldAutoUpdate=false;this.rs.add(this.mirror);this.mirror.updateMatrixWorld(true);

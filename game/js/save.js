@@ -1,5 +1,5 @@
 // Remembers stars, best times, ghosts and settings on this device. If the browser refuses, the game still plays.
-const K='jetstream.v1';const base=()=>({stars:{},best:{},land:{},home:{},plane:0,place:0,seen:{},set:{music:.6,engine:.7,fx:.85,graphics:'auto',assist:true,line:true,invert:false,calm:false,mph:false,view:'chase'}});
+const K='jetstream.v1';const base=()=>({stars:{},best:{},land:{},home:{},pop:{},jobs:{},plane:0,place:0,seen:{},set:{music:.6,engine:.7,fx:.85,graphics:'auto',assist:true,line:true,invert:false,calm:false,mph:false,view:'chase'}});
 let D=base();
 try{const s=JSON.parse(localStorage.getItem(K)||'null');if(s&&typeof s==='object'){D={...D,...s,set:{...D.set,...s.set}}}}catch{}
 export const save=D;const w=(k,v)=>{try{localStorage.setItem(k,v);return true}catch{return false}};
