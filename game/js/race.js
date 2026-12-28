@@ -1,16 +1,18 @@
 // The rules of a race: places, gates, boost earned from brave flying, rivals, crashes, stars and ghosts. No drawing in here.
-import {clamp,lerp,damp,smooth,rng,wrapPi} from './util.js';import {newBoost,fill,pressBoost,stepBoost,boostMul} from './boost.js';import {newFlight,stepFlight} from './flight.js';import {stepFree,parkAt} from './wheels.js';import {parked,nearest,endFor,spot,slopeAt} from './fields.js';
+import {clamp,lerp,damp,smooth,rng,wrapPi} from './util.js';import {newBoost,fill,pressBoost,stepBoost,boostMul} from './boost.js';import {newFlight,stepFlight} from './flight.js';import {stepFree,parkAt,stand} from './wheels.js';import {afloat,onWater} from './float.js';import {parked,nearest,endFor,spot,slopeAt} from './fields.js';
 export const TIERS=[{id:'rookie',name:'Open Race',pace:1.09,band:.10,gap:62,early:.18,rev:false,txt:'Six rivals. A good first race.'},{id:'pro',name:'Return Leg',pace:1.155,band:.09,gap:58,early:.13,rev:true,txt:'The same place, flown the other way.'},{id:'ace',name:'Ace Race',pace:1.215,band:.08,gap:55,early:.10,rev:false,txt:'Rivals who rarely make mistakes.'},{id:'ghost',name:'Time Trial',ghost:true,rev:false,txt:'Just you, the clock and your best run.'}];
 export const RIVALS=[['Mara Voss',1,['#e6b020','#1a1a1c','#f4f0e4']],['Ilya Brandt',2,['#3a3f4a','#e2452f','#f1ede2']],['Coco Lindqvist',3,['#f05a78','#fff3ea','#2a1740']],['Tomas Reyes',1,['#1c7a4a','#f2efe2','#e0b23a']],['Wren Okafor',2,['#f2f2ee','#7a2bd0','#16151c']],['Dax Moreno',3,['#0e1a34','#35c0e8','#f6f4ee']]];
 /** Fair times for each star in a time trial: worked out from the length of the course and the plane you brought. */
 export const starTimes=(len,plane)=>{const v=plane.speed;return[len/(v*1.11),len/(v*1.20),len/(v*1.28)]};
 export class Race{
   constructor({course,plane,tier=0,world,seed=1,ghost=null,assist=1,free=false,fields=[],home=0}){
-    Object.assign(this,{course,plane,world,ghost,assist,free,fields});this.home=fields[home]||null;this.tier=TIERS[tier];this.R=rng(seed*977+13);this.b=newBoost();this.time=0;this.state='count';this.count=3.2;this.gate=0;this.streak=0;this.best=0;this.s=120;this.crashes=0;this.place=1;this.ev=[];this.top=0;this.stat={near:0,low:0,roll:0,slip:0,gate:0,perfect:0,pass:0,air:0};this.rec=[];this.recT=0;this.combo=0;this.comboT=0;this.respawn=0;this.hold={near:0,low:0,slip:0};this.rollT=9;this.off=0;this.offY=0;this.boostTime=0;
+    if(free)world=afloat(world);Object.assign(this,{course,plane,world,ghost,assist,free,fields});this.home=fields[home]||null;this.tier=TIERS[tier];this.R=rng(seed*977+13);this.b=newBoost();this.time=0;this.state='count';this.count=3.2;this.gate=0;this.streak=0;this.best=0;this.s=120;this.crashes=0;this.place=1;this.ev=[];this.top=0;this.stat={near:0,low:0,roll:0,slip:0,gate:0,perfect:0,pass:0,air:0};this.rec=[];this.recT=0;this.combo=0;this.comboT=0;this.respawn=0;this.hold={near:0,low:0,slip:0};this.rollT=9;this.off=0;this.offY=0;this.boostTime=0;
     const a=course.at(this.s),yaw=Math.atan2(a.t[0],-a.t[2]);this.f=newFlight(a.p,yaw,plane.speed*.8);this.f.pitch=Math.asin(a.t[1]);
-    this.rivals=this.tier.ghost||free?[]:RIVALS.map(([name,pl,cols],i)=>{const row=i;return{name,pl,cols,i,s:this.s+60+row*this.tier.gap,v:plane.speed*.8,lat:(i%2?1:-1)*(16+(i>>1)*9),dy:(i%3-1)*8,tl:0,td:0,nt:2+this.R()*4,skill:.958+.0155*i+this.R()*.012,bt:3+this.R()*5,boost:0,roll:0,pitch:0,yaw,p:[0,0,0],px:0,done:0,fade:course.len/(plane.speed*1.22)*(.12+.088*i),spin:0,ahead:true,rt:0,barrel:0}});this.place=this.rivals.length+1;this.pose(0);if(this.home){const k=parked(this.home);parkAt(this.f,k.p,k.yaw,plane)}
+    this.rivals=this.tier.ghost||free?[]:RIVALS.map(([name,pl,cols],i)=>{const row=i;return{name,pl,cols,i,s:this.s+60+row*this.tier.gap,v:plane.speed*.8,lat:(i%2?1:-1)*(16+(i>>1)*9),dy:(i%3-1)*8,tl:0,td:0,nt:2+this.R()*4,skill:.958+.0155*i+this.R()*.012,bt:3+this.R()*5,boost:0,roll:0,pitch:0,yaw,p:[0,0,0],px:0,done:0,fade:course.len/(plane.speed*1.22)*(.12+.088*i),spin:0,ahead:true,rt:0,barrel:0}});this.place=this.rivals.length+1;this.pose(0);if(this.home){const k=parked(this.home);parkAt(this.f,k.p,k.yaw,plane);if(this.home.kind===4)this.moor()}
   }
   say(t,d={}){this.ev.push({t,...d})}
+  /** Sits still on the water where it is. */
+  moor(){onWater(this.f,this.world,stand(this.plane));this.f.settled=1;this.f.fl=1;this.f.gear=this.f.gk=1;this.f.land=null}
   /** Adds boost and keeps the chain going. */
   earn(kind,v,label){const m=1+Math.min(this.combo,10)*.05;const got=fill(this.b,v*m);this.stat[kind]=(this.stat[kind]||0)+1;this.combo++;this.comboT=4.2;this.best=Math.max(this.best,this.combo);this.say('earn',{kind,label,combo:this.combo,got})}
   step(dt,inp){
@@ -33,11 +35,11 @@ export class Race{
   }
   /** Free flight: the runway, the air and back again. */
   roam(dt,inp){
-    const f=this.f,down=f.gnd||f.gear;if(inp.boost&&!f.gnd){if(f.gear&&f.air>14){f.gear=0;f.auto=0;this.say('gear',{on:0})}if(!f.gear){const q=pressBoost(this.b);this.say('boost',{q,lvl:this.b.lvl})}}
+    const f=this.f,down=f.gnd||f.gear;if(inp.boost&&(!f.gnd||f.sea&&f.speed>20)){if(f.sea){const q=pressBoost(this.b);this.say('boost',{q,lvl:this.b.lvl})}else{if(f.gear&&f.air>14){f.gear=0;f.auto=0;this.say('gear',{on:0})}if(!f.gear){const q=pressBoost(this.b);this.say('boost',{q,lvl:this.b.lvl})}}}
     stepBoost(this.b,dt);if(this.b.lvl)this.boostTime+=dt;const mul=boostMul(this.b,this.plane);stepFree(f,{...inp,power:inp.power||(f.gnd&&inp.y>.3&&!inp.brake?1:0)},dt,this.world,this.plane,{mul,on:this.b.lvl>0},this.assist?1:.6,this.fields);this.top=Math.max(this.top,f.speed);
-    for(const e of f.say){this.say(e.t,e);if(e.t==='liftoff'){this.flew=this.time;fill(this.b,.35)}if(e.t==='landed')fill(this.b,.2+.2*e.score)}
-    if(f.crash){this.far=down?nearest(this.fields,f.p):null;this.wasG=f.gnd||this.time-(this.flew??-99)<7;this.crash();return this.ev}
-    if(f.scrape>0){this.say('scrape',{v:f.scrape,side:f.hitSide||1});this.combo=0}if(!f.gnd&&!f.gear)this.style(dt,0);else if((this.comboT-=dt)<=0)this.combo=0;return this.ev;
+    for(const e of f.say){this.say(e.t,e);if(e.t==='liftoff'){this.flew=this.time;fill(this.b,.35)}if(e.t==='landed')fill(this.b,.2+.2*e.score);if(e.t==='slap'&&e.air>.55)this.earn('air',.05+.05*Math.min(2,e.air),e.air>1.5?'Huge air':e.air>.95?'Big air':'Nice jump')}
+    if(f.crash){this.sunk=!!(this.world.sea&&this.world.wet(f.p[0],f.p[2])&&f.splash)&&[f.p[0],f.p[2],f.yaw];this.far=down?nearest(this.fields,f.p):null;this.wasG=f.gnd||this.time-(this.flew??-99)<7;this.crash();return this.ev}
+    if(f.scrape>0){if(this.world.sea&&this.world.wet(f.p[0],f.p[2]))this.say('skim',{v:f.scrape});else{this.say('scrape',{v:f.scrape,side:f.hitSide||1});this.combo=0}}if(f.sea){fill(this.b,dt*(.02+clamp(f.speed/80)*.05));if(f.rolled)this.earn('roll',.1,'Water roll')}if(!f.gnd&&!f.gear)this.style(dt,0);else if((this.comboT-=dt)<=0)this.combo=0;return this.ev;
   }
   style(dt,slip){
     const f=this.f,h=this.hold;fill(this.b,dt*(.010+f.near*.075+f.low*.060+slip*.13+(this.free?.05:0)));
@@ -52,7 +54,8 @@ export class Race{
     if(g.last){if(this.state==='run'){this.state='done';this.finishTime=this.time;this.place=1+this.rivals.filter(r=>r.done).length;this.say('finish',{place:this.place,time:this.time})}return}
     if(lat<g.r+5){const pf=lat<g.r*.36;this.streak++;g.hit=pf?2:1;this.earn(pf?'perfect':'gate',pf?.13:.085,pf?'Dead centre':'Ring');this.say('gate',{perfect:pf,n:this.gate-1,streak:this.streak})}else{this.streak=0;g.hit=-1;this.say('miss',{n:this.gate-1})}}
   crash(){this.crashes++;this.combo=0;this.b.lvl=0;this.b.tank=clamp(this.b.tank-.12);this.respawn=.95;this.say('crash',{p:[...this.f.p],v:[...this.f.v]})}
-  put(){const f=this.f,c=this.course;let p,yaw,pitch;f.gnd=0;f.gear=0;f.gk=0;f.land=null;f.splash=0;
+  put(){const f=this.f,c=this.course;let p,yaw,pitch;f.gnd=0;f.gear=0;f.gk=0;f.land=null;f.splash=0;f.sea=0;
+    if(this.sunk){const[x,z,y]=this.sunk;this.sunk=null;parkAt(f,[x,0,z],y,this.plane);this.moor();return this.say('back')}
     if(this.home&&this.far&&this.far.d<4200){const q=this.far.f;this.far=null;if(this.wasG){const k=parked(q);parkAt(f,k.p,k.yaw,this.plane);return this.say('back')}
       const e=endFor(q,f.p,f.yaw),d=1900,[x,z]=spot(q,e.aim+e.s*d,0);Object.assign(f,newFlight([x,Math.max(slopeAt(q,e,d)+14,this.world.ground(x,z)+40),z],e.yaw,84));f.gear=1;f.gk=1;f.gnd=0;f.auto=0;f.thr=.4;f.pitch=-e.deg*.0175*.8;f.v=[Math.sin(f.yaw)*Math.cos(f.pitch),Math.sin(f.pitch),-Math.cos(f.yaw)*Math.cos(f.pitch)].map(v=>v*84);return this.say('back',{again:1})}
     if(this.free){const g=this.world.ground(f.p[0],f.p[2]);p=[f.p[0]-f.v[0]*.6,0,f.p[2]-f.v[2]*.6];p[1]=Math.max(f.p[1],g,this.world.ground(p[0],p[2]))+90;yaw=f.yaw;pitch=.05}else{const a=c.at(Math.max(60,this.s-30));p=[...a.p];yaw=Math.atan2(a.t[0],-a.t[2]);pitch=Math.asin(clamp(a.t[1],-1,1))}Object.assign(f,newFlight(p,yaw,this.plane.speed*.92));f.pitch=pitch;f.v=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)].map(v=>v*f.speed);this.say('back')}

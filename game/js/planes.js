@@ -67,6 +67,14 @@ function leg([x,y,z,r],h,lite,mats,nose){
   if(nose){const f=new THREE.Mesh(cy(r*.30,r*.24,r*.16,16).rotateX(Math.PI/2),mats.strut);f.position.set(0,-L*.36,-r*.30);const g=new THREE.Mesh(new THREE.CircleGeometry(r*.25,16).rotateY(Math.PI),mats.lamp);g.position.set(0,-L*.36,-r*.385);G.add(f,g)}
   const door=new THREE.Mesh(new THREE.BoxGeometry(.025,L*.56,r*1.9),mats.door);door.castShadow=true;door.position.set((nose?-1:1)*r*(nose?1.0:.62),-L*.24,0);G.add(door);
   return{G,wheel,nose,L}}
+/** A pair of floats, for landing on water: long hulls with a step underneath, held on by struts. */
+function floats(d,mats,lite){
+  const G=new THREE.Group(),H=d.gear.h,L=d.len*.70,w=.34+d.len*.030,h=w*.98,x=d.gear.m[0]*1.12,z0=-L*.56,P=[],I=[],n=lite?12:22,sec=[[0,0],[.30,.17],[.5,.36],[.48,.80],[.26,1],[-.26,1],[-.48,.80],[-.5,.36],[-.30,.17]],m=sec.length;
+  for(let i=0;i<=n;i++){const t=i/n,W=t<.30?Math.pow(Math.sin(t/.30*1.5708),.62):1-.62*Math.pow(Math.max(0,(t-.55)/.45),1.5),k=t<.34?Math.pow(1-t/.34,2.1)*.72:t>.56?.10+.36*Math.pow((t-.56)/.44,1.15):0,top=1-(t>.6?(t-.6)*.25:0);for(const[a,b]of sec)P.push(a*w*Math.max(W,.02),h*(k+(top-k)*b),z0+t*L)}
+  for(let i=0;i<n;i++)for(let j=0;j<m;j++){const a=i*m+j,b=i*m+(j+1)%m;I.push(a,b,a+m,b,b+m,a+m)}const g0=new THREE.BufferGeometry();g0.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g0.setIndex(I);const g=g0.toNonIndexed();g.computeVertexNormals();
+  const rod=(a,b,r)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),D=B.clone().sub(A),c=new THREE.CylinderGeometry(r,r,D.length(),8);c.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),D.normalize()));return c.translate((A.x+B.x)/2,(A.y+B.y)/2,(A.z+B.z)/2)},R=[],T=[];
+  for(const s of[-1,1]){const o=new THREE.Mesh(g,mats.door);o.position.set(s*x,-H,0);G.add(o);for(const z of[-L*.24,L*.10]){R.push(rod([s*x,-H+h*.95,z],[s*.42,-.30,z*.8],.045),rod([s*(x-w*.3),-H+h*.95,z],[s*.30,-.42,z*.8+.35],.030))}T.push(new THREE.BoxGeometry(w*.9,.012,L*.46).translate(s*x,-H+h*1.0,-L*.06));T.push(new THREE.BoxGeometry(.02,h*.55,.26).translate(s*x,-H+h*.62,z0+L+.05))}
+  R.push(rod([-x,-H+h*.8,-L*.24],[x,-H+h*.8,-L*.24],.040),rod([-x,-H+h*.8,L*.10],[x,-H+h*.8,L*.10],.040));G.add(new THREE.Mesh(mergeG(R),mats.strut),new THREE.Mesh(mergeG(T),mats.tyre));G.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true});return G}
 /** Builds a plane. lite: a simpler one for rivals. */
 export function buildPlane(idx,{lite=false,cols}={}){
   const d=PLANES[idx],G=new THREE.Group(),mat=paint(d,idx,cols),glow=new THREE.Group(),surf=[],body=[],seg=lite?26:52,per=lite?3:7;G.add(glow);
@@ -95,7 +103,7 @@ export function buildPlane(idx,{lite=false,cols}={}){
   // landing gear
   const gm={tyre:new THREE.MeshStandardMaterial({color:0x0c0c0d,roughness:.88,metalness:0}),hub:new THREE.MeshStandardMaterial({color:0xb9bcc0,roughness:.42,metalness:.75,side:THREE.DoubleSide}),strut:new THREE.MeshStandardMaterial({color:0xc9ccd0,roughness:.30,metalness:.85}),door:new THREE.MeshPhysicalMaterial({color:hex((cols||d.col)[0]).lerp(new THREE.Color(1,1,1),.1),roughness:.4,clearcoat:.8}),lamp:new THREE.MeshBasicMaterial({color:new THREE.Color(6,5.6,4.6),toneMapped:false})},gear=new THREE.Group(),legs=[];G.add(gear);gear.visible=false;
   const mkGear=()=>{const q=d.gear;legs.push(leg(q.n,q.h,lite,gm,true),leg(q.m,q.h,lite,gm,false));const b=leg([q.m[0],q.m[1],q.m[2],q.m[3]],q.h,lite,gm,false);b.G.scale.x=-1;b.G.position.x=-q.m[0];b.G.traverse(o=>{if(o.isMesh)o.frustumCulled=false});b.mir=1;legs.push(b);for(const l of legs)gear.add(l.G)};
-  const lights=[];const lp=(x,y,z,c)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),new THREE.MeshBasicMaterial({color:c,toneMapped:false}));o.position.set(x,y,z);G.add(o);lights.push(o)};const wt=d.wings[0].t;lp(-wt[0]-.02,wt[1],wt[2]+wt[3]*.3,new THREE.Color(8,.3,.2));lp(wt[0]+.02,wt[1],wt[2]+wt[3]*.3,new THREE.Color(.3,8,1.2));
+  let fl_=null;const lights=[];const lp=(x,y,z,c)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),new THREE.MeshBasicMaterial({color:c,toneMapped:false}));o.position.set(x,y,z);G.add(o);lights.push(o)};const wt=d.wings[0].t;lp(-wt[0]-.02,wt[1],wt[2]+wt[3]*.3,new THREE.Color(8,.3,.2));lp(wt[0]+.02,wt[1],wt[2]+wt[3]*.3,new THREE.Color(.3,8,1.2));
   const tips=[[-wt[0],wt[1],wt[2]+wt[3]*.8],[wt[0],wt[1],wt[2]+wt[3]*.8]];const q=new THREE.Quaternion();
   return{def:d,root:G,glow,mat,tips,glass:cg,surf,prop,crew,
     /** Hides the pilot and opens the top of the body so the camera can sit inside. */
@@ -104,5 +112,7 @@ export function buildPlane(idx,{lite=false,cols}={}){
     pose(roll,pitch,yaw,heat,dt){for(const s of surf){const a=s.rud?yaw*.42:s.el?(pitch*.45*s.el+(d.wings.length<2?0:roll*s.sd*.12)):(roll*s.sd*.40+(d.wings.length<2?pitch*.32:0));s.a=lerp(s.a||0,a,1-Math.exp(-12*dt));s.o.quaternion.setFromAxisAngle(s.ax,s.a*(s.sd<0&&!s.rud?-1:1))}fl.uniforms.k.value=lerp(fl.uniforms.k.value,heat,1-Math.exp(-9*dt));const h=fl.uniforms.k.value;for(const f of flames)f.hot.material.color.setRGB(1.2+7*h,.35+3.2*h*h,.10+1.6*h*h);if(prop)prop.children[0].rotation.z+=dt*31;const st=(U.uTime.value%1.2)<.07?1:.25;lights.forEach(l=>l.scale.setScalar(st>.5?2.2:1))},
     /** Landing gear: k 0 tucked away to 1 down, dist metres rolled since last time, steer, squash of the springs. */
     wheels(k,dist=0,steer=0,squash=0){if(k<=.01){gear.visible=false;return}if(!legs.length)mkGear();gear.visible=true;const e=k*k*(3-2*k),a=(1-e)*1.62;for(const l of legs){const m=l.nose?d.gear.n:d.gear.m;l.G.rotation.set(l.nose?a:0,l.nose?-steer*.5*e:0,l.nose?0:(l.mir?a:-a));l.G.position.y=m[1]+(1-e)*.06;l.wheel.position.y=-l.L+squash;l.wheel.rotation.x-=dist/m[3]}},
+    /** Floats: k 0 tucked away to 1 ready for the water. */
+    floats(k){if(k<=.02){if(fl_)fl_.visible=false;return}if(!fl_)G.add(fl_=floats(d,gm,lite));fl_.visible=true;const e=k*k*(3-2*k);fl_.position.y=(1-e)*(d.gear.h-.55);fl_.scale.set(.35+.65*e,.25+.75*e,.55+.45*e)},
     dispose(){for(const g of[G,glow])g.traverse(o=>{o.geometry?.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m?.dispose?.())})}};
 }

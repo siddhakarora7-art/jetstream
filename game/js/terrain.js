@@ -54,7 +54,7 @@ export class Terrain{
     this.levels=[];for(let l=0;l<levels;l++){const s=s0*2**l,m=new THREE.ShaderMaterial({glslVersion:G3,toneMapped:false,uniforms:{...use('uTime','uSun','uSunE','uSH','uCam','tNoise','tRock','tSoil','tHt','tNA','tSh','uHalf','uBounce',...RWU,...PLU,...TSU),uS:{value:s},uC:{value:new THREE.Vector2()},uL:{value:Math.max(0,Math.log2(s/(2*this.half/this.res)))},uEnd:{value:l===levels-1?0:1},uA:{value:style.a||0}},
       vertexShader:`${LAND}uniform float uS,uL,uEnd;uniform vec2 uC;uniform vec3 uCam;uniform sampler2D tNoise;out vec3 wp;
         void main(){vec2 g=position.xz,w=g*uS+uC;vec2 d=abs(w-uCam.xz)/(uS*${n/2}.);float m=smoothstep(.70,.93,max(d.x,d.y))*uEnd;vec2 gi=w/uS;w-=fract(gi*.5)*2.*uS*m;float y=H(w,uL+m);
-          float far=max(0.,length(w-uCam.xz)-26000.);y-=far*far*2e-6;wp=vec3(w.x,y,w.y);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+          float D0=length(w-uCam.xz),far=max(0.,D0-26000.);${style.sea?'if(y<-.12)y-=.25+D0*.0026;':''}y-=far*far*2e-6;wp=vec3(w.x,y,w.y);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
       fragmentShader:`precision highp float;in vec3 wp;layout(location=0) out vec4 o;uniform sampler2D tNA,tNoise,tRock,tSoil;const float uBed=${style.bed};${LIT}${LAND}${PLN}${l<5?TSH:''}${l<6?RWB+RWY:''}
         vec4 R3(vec3 p,vec3 n,float s,out vec3 g){vec3 b=pow(abs(n),vec3(5.));b/=b.x+b.y+b.z;float uB=s>.05?mix(1.,uBed,.25):s>.01?mix(1.,uBed,.6):uBed;vec4 h=vec4(0.);g=vec3(0.);vec4 q;
           if(b.x>.04){q=texture(tRock,p.zy*vec2(s,s*uB));h+=q*b.x;q.xy=q.xy*2.-1.;g+=b.x*vec3(0.,q.y,q.x);}if(b.y>.04){float so=smoothstep(.78,.93,n.y);q=so>.99?vec4(.5):texture(tRock,p.xz*s);if(so>.01){vec4 e=texture(tSoil,p.xz*s*(s>.05?2.6:s>.01?1.1:.7));e.xy=mix(vec2(.5),e.xy,s>.05?1.:.55);e.zw=mix(vec2(.5,1.),e.zw,s>.05?1.:.6);q=mix(q,e,so);}h+=q*b.y;q.xy=q.xy*2.-1.;g+=b.y*vec3(q.x,0.,q.y);}if(b.z>.04){q=texture(tRock,p.xy*vec2(s,s*uB));h+=q*b.z;q.xy=q.xy*2.-1.;g+=b.z*vec3(q.x,q.y,0.);}return h;}
@@ -100,3 +100,12 @@ export const EVEREST={enhance:[16,0,3,1.28],bump:'1.15',bed:'1.2',flat:'.22',alb
     float sn=smoothstep(4850.,5700.,y);float hold=G.y+.16*(N.y-G.y)+(n2.g-.55)*.30+dt*.20*(1.-smoothstep(.9,.97,G.y))+cv*.16;float hi=smoothstep(5600.,6600.,y);float s=smoothstep(mix(1.02,mix(.52,.38,hi),sn),mix(1.07,mix(.585,.455,hi),sn),hold+(n3.b-.5)*.16);
     float gl=smoothstep(.90,.97,G.y)*smoothstep(4850.,5000.,p.y)*(1.-smoothstep(5500.,5900.,p.y));float rb=smoothstep(.40,.62,n3.a*.5+n2.b*.6);vec3 ice=mix(vec3(.17,.165,.16),vec3(.50,.62,.68),smoothstep(.55,.75,n2.g+n3.r*.2));rock=mix(rock,mix(ice,vec3(.20,.19,.18),rb),gl*.8);s*=1.-gl*.55*rb;
     vec3 snow=mix(vec3(.80,.86,.94),vec3(.93,.94,.95),smoothstep(-.4,.4,cv));al=mix(rock,snow,s);r=mix(.8,.42,s);sp=s*.045;wr=s*.18;}`};
+/** Green slopes, dark volcanic rock and white sand. */
+export const ISLAND={sea:1,enhance:[9,0,0,0],bump:'1.05',bed:'.8',flat:'.35',albedo:`
+  void surf(vec3 p,vec3 G,vec3 N,float cv,float ao,float D,float dt,out vec3 al,out float r,out float sp,out float wr){
+    vec4 n1=texture(tNoise,p.xz/2300.),n2=texture(tNoise,p.xz/310.),n3=texture(tNoise,p.xz/43.);float st=texture(tNoise,vec2((p.x+p.z)*.010,p.y*.0016+n2.r*.2)).b;
+    vec3 ju=mix(vec3(.026,.052,.015),vec3(.056,.098,.026),smoothstep(.34,.66,n2.r*.55+n3.b*.45));ju=mix(ju,vec3(.120,.128,.045),smoothstep(.52,.70,n1.b*.6+n2.b*.4)*smoothstep(20.,90.,p.y)*.65);
+    vec3 ro=mix(vec3(.050,.044,.040),vec3(.140,.115,.092),smoothstep(.25,.75,st*.6+n3.r*.4));ro=mix(ro,ju*1.05,smoothstep(.42,.62,n2.b*.5+n3.r*.5)*.62);
+    float rk=1.-smoothstep(.50,.72,G.y+(n2.b-.5)*.22);al=mix(ju,ro,rk);float s=smoothstep(2.5,1.3,p.y+(n3.b-.5)*1.7)*smoothstep(.72,.92,G.y);vec3 sa=vec3(.76,.68,.545)*(.84+.24*n3.r);al=mix(al,sa,s);al*=mix(.60,1.,smoothstep(.12,.60,p.y+(n3.r-.5)*.3));
+    float cn=texture(tNoise,p.xz/118.).a*.6+texture(tNoise,p.xz/51.).a*.4;al*=mix(1.,.52+1.0*smoothstep(.62,.18,cn),(1.-s)*(1.-rk*.8)*smoothstep(3.,14.,p.y)*(1.-smoothstep(6000.,14000.,D)*.6));
+    al*=.74+.40*smoothstep(-.6,.5,cv);al*=1.+dt*mix(.55,.22,s);r=.85;sp=0.;wr=.10;}`};

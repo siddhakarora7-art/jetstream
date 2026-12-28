@@ -5,6 +5,7 @@ const SONG={
   globe:{bpm:84,root:50,sc:MAJ,ch:[[0,4,7,11],[-3,0,4,7],[-5,-1,2,7],[-7,-3,0,4]],seed:3,soft:true},
   canyon:{bpm:122,root:50,sc:PENTA,ch:[[0,3,7,10],[-4,0,3,7],[3,7,10,14],[-2,2,5,10]],seed:11,bass:[1,0,0,1,0,0,1,0,1,0,0,1,0,1,0,0],pl:'pluck'},
   everest:{bpm:126,root:54,sc:PENTA,ch:[[0,3,7,10],[-4,0,3,8],[3,7,10,15],[-2,2,5,10]],seed:23,bass:[1,0,1,0,0,0,1,0,1,0,1,0,0,1,0,0],pl:'bell'},
+  borabora:{bpm:112,root:55,sc:MAJ,ch:[[0,4,7,11],[-3,0,4,7],[5,9,12,16],[-5,-1,2,7]],seed:61,bass:[1,0,0,1,0,0,1,0,1,0,0,1,0,1,0,0],pl:'bell'},
   newyork:{bpm:128,root:48,sc:PENTA,ch:[[0,3,7,10],[-4,0,3,7],[-9,-5,-2,3],[-2,2,5,8]],seed:41,bass:[0,0,1,1,0,0,1,1,0,0,1,1,0,1,1,0],pl:'saw'}};
 export class Sound{
   constructor(){this.ok=false;this.vol={music:.6,engine:.7,fx:.85};this.lv=0;this.song='globe'}

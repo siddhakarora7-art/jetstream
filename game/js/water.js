@@ -7,7 +7,7 @@ export function river(line,sky){
   const m=new THREE.ShaderMaterial({glslVersion:G3,side:THREE.DoubleSide,toneMapped:false,uniforms:{...use('uTime','uSun','uSunE','uSH','uCam','tNoise','tHt','tNA','tSh','uHalf','uBounce'),tSky:{value:sky.lut.texture}},
     vertexShader:'out vec3 wp;out vec2 q;void main(){wp=position;q=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
     fragmentShader:`precision highp float;in vec3 wp;in vec2 q;layout(location=0) out vec4 o;uniform sampler2D tNoise,tSky,tNA;${LIT}${LAND}
-      vec3 lut(vec3 v){float e=asin(clamp(v.y,-1.,1.))/1.5707963;return texture(tSky,vec2(atan(v.x,-v.z)/6.2831853+.5,sign(e)*sqrt(abs(e))*.5+.5)).rgb;}
+      vec3 lut(vec3 v){float e=asin(clamp(v.y,-1.,1.))/1.5707963;return textureLod(tSky,vec2(atan(v.x,-v.z)/6.2831853+.5,sign(e)*sqrt(abs(e))*.5+.5),0.).rgb;}
       vec3 lay(float s){vec3 c=mix(vec3(.12,.085,.075),vec3(.30,.18,.11),smoothstep(980.,1080.,s));c=mix(c,vec3(.36,.27,.17),smoothstep(1130.,1175.,s));c=mix(c,vec3(.50,.20,.11),smoothstep(1345.,1372.,s));c=mix(c,vec3(.66,.52,.37),smoothstep(1838.,1856.,s));return c;}
       void main(){vec3 V=uCam-wp;float D=length(V);V/=D;vec2 f=vec2(q.x,q.y-uTime*5.);float fa=1.-smoothstep(600.,5000.,D);
         vec2 a=texture(tNoise,f/vec2(38.,70.)).rb-.5,b=texture(tNoise,f/vec2(11.,17.)+uTime*.02).rb-.5,c=texture(tNoise,wp.xz/130.+uTime*.006).rb-.5;vec3 N=normalize(vec3((a*.16+b*.12*fa+c*.08)*(.35+.65*fa),1.).xzy);

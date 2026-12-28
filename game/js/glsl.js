@@ -45,7 +45,7 @@ vec2 rwL(int i,vec2 p){vec2 d=p-uRw[i].xy,k=uRw[i].zw;return vec2(d.y*k.x-d.x*k.
 /** 0 where trees and rocks must stay away from an airfield. */
 float clearOf(vec2 p){float o=1.;for(int i=0;i<3;i++){vec4 q=uRq[i];if(q.w<.5)continue;vec2 l=rwL(i,p);float s=l.x*uRk[i].x>0.?172.:32.,e=abs(l.y)-q.x;if((e<95.&&abs(l.x)<q.y+s)||(e<420.&&abs(l.x)<q.y+16.))o=0.;}return o;}
 /** Levels the ground under an airfield. Must match level() in fields.js. */
-float levelled(vec2 p,float h){for(int i=0;i<3;i++){vec4 q=uRq[i];if(q.w<.5)continue;vec2 l=rwL(i,p);float s=l.x*uRk[i].x>0.?178.:46.;vec2 a=max(vec2(0.),abs(l.yx)-vec2(q.x+70.,q.y+s));h=mix(h,q.z,1.-smoothstep(0.,230.,length(a)));}return h;}
+float levelled(vec2 p,float h){for(int i=0;i<3;i++){vec4 q=uRq[i];if(q.w<.5||q.w>4.5)continue;vec2 l=rwL(i,p);float s=l.x*uRk[i].x>0.?178.:46.;vec2 a=max(vec2(0.),abs(l.yx)-vec2(q.x+70.,q.y+s));h=mix(h,q.z,1.-smoothstep(0.,230.,length(a)));}return h;}
 `;
 /** Runways and parking, painted straight onto the ground so they can never flicker or float. */
 export const RWY=`
@@ -56,7 +56,7 @@ float digit(float n,vec2 u,vec2 a,vec2 b){if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)retu
 float runway(vec3 wp,sampler2D tn,inout vec3 al,inout float rough,inout float spec){
   vec2 p=wp.xz,dx=dFdx(p),dy=dFdy(p);float cov=0.;
   for(int i=0;i<3;i++){vec4 q=uRq[i];if(q.w<.5)continue;vec2 l=rwL(i,p),k=uRw[i].zw;float ax=abs(l.x),e=q.x-abs(l.y);if(e<-90.||ax>230.)continue;
-    vec2 r=vec2(-k.y,k.x);vec2 w=vec2(abs(dot(dx,r))+abs(dot(dy,r)),abs(dot(dx,k))+abs(dot(dy,k)))*.6+.025;float hw=q.y,sc=hw/22.,lx=l.x*uRk[i].x,pa=l.y-uRk[i].y,snow=step(1.5,q.w);
+    vec2 r=vec2(-k.y,k.x);vec2 w=vec2(abs(dot(dx,r))+abs(dot(dy,r)),abs(dot(dx,k))+abs(dot(dy,k)))*.6+.025;float hw=q.y,sc=hw/22.,lx=l.x*uRk[i].x,pa=l.y-uRk[i].y,snow=step(1.5,q.w)*step(q.w,2.5);
     float n=textureGrad(tn,p/37.,dx/37.,dy/37.).b,n2=textureGrad(tn,p/170.,dx/170.,dy/170.).r,n3=textureGrad(tn,p/6.1,dx/6.1,dy/6.1).b*.62+textureGrad(tn,p/1.13,dx/1.13,dy/1.13).b*.38,ed=(n-.5)*1.6;
     float run=smoothstep(hw+2.6+ed+w.x,hw+2.6+ed-w.x,ax)*smoothstep(-(14.+ed+w.y),-(14.+ed-w.y),e);
     float link=bx(lx,hw-2.,hw+38.,w.x)*bx(abs(pa),69.+ed*.5,87.-ed*.5,w.y),ap=bx(lx,hw+34.+ed*.4,hw+124.-ed*.4,w.x)*bx(pa,-98.+ed*.4,98.-ed*.4,w.y);

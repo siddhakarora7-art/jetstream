@@ -151,12 +151,13 @@ export class City{
           o=vec4(c,1.);}`});this.land=new THREE.Mesh(g,m);this.land.frustumCulled=false;this.land.renderOrder=5;this.group.add(this.land);
   }
   wet(x,z){return this.sd(x,z)<0&&isle(x,z)<4&&this.at_(x,z)<30}
+  sea(x,z){return this.wet(x,z)?.05*Math.sin(x*.21+U.uTime.value*1.1)+.04*Math.sin(z*.27-U.uTime.value*.9):-1e9}
   at_(x,z){const i=((x-this.go)/this.G)|0,j=((z-this.go)/this.G)|0;return i<0||j<0||i>=this.gw||j>=this.gh?0:this.grid[j*this.gw+i]}
   makeWater(){
     this.refl=rt(8,8,{depthBuffer:true,generateMipmaps:false});this.rc=new THREE.PerspectiveCamera();this.rs=new THREE.Scene();this.rs.matrixWorldAutoUpdate=false;this.rs.add(this.mirror);this.mirror.updateMatrixWorld(true);
     const g=new THREE.PlaneGeometry(12e4,12e4).rotateX(-Math.PI/2),m=this.wm=new THREE.ShaderMaterial({glslVersion:G3,toneMapped:false,uniforms:{...use('uTime','uSun','uSunE','uSH','uCam','uBounce','tNoise'),uLite:this.lite,tR:{value:this.refl.texture},tSky:{value:this.ctx.sky.lut.texture},vp:{value:new THREE.Matrix4()}},vertexShader:'out vec3 wp;void main(){wp=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
       fragmentShader:`precision highp float;in vec3 wp;layout(location=0) out vec4 o;uniform sampler2D tR,tSky;uniform mat4 vp;${LIT}${NIGHT}
-        vec3 lut(vec3 v){float e=asin(clamp(v.y,-1.,1.))/1.5707963;return texture(tSky,vec2(atan(v.x,-v.z)/6.2831853+.5,sign(e)*sqrt(abs(e))*.5+.5)).rgb;}
+        vec3 lut(vec3 v){float e=asin(clamp(v.y,-1.,1.))/1.5707963;return textureLod(tSky,vec2(atan(v.x,-v.z)/6.2831853+.5,sign(e)*sqrt(abs(e))*.5+.5),0.).rgb;}
         void main(){vec3 V=uCam-wp;float D=length(V);V/=D;float fa=1.-smoothstep(900.,6000.,D);vec2 p=wp.xz;vec2 a=texture(tNoise,p/170.+uTime*vec2(.008,.004)).rb-.5,b=texture(tNoise,p/53.-uTime*vec2(.013,.019)).rb-.5,c=texture(tNoise,p/13.+uTime*vec2(.05,-.03)).rb-.5;vec2 n2=(a*.05+b*.055+c*.05*fa);vec3 N=normalize(vec3(n2.x,1.,n2.y));
           vec4 q=vp*vec4(wp,1.);vec2 uv=q.xy/q.w*.5+.5;float sp=.10*(1.-exp(-D/900.))+.02;vec3 r=vec3(0.);float w=0.;for(int i=0;i<7;i++){float k=(float(i)-3.)/3.;vec2 u=uv+vec2(n2.x*.55,n2.y*1.3)+vec2(0.,k*sp*(.6+abs(n2.y)*14.)*.55);float ww=1.-.7*abs(k);r+=texture(tR,clamp(u,.001,.999)).rgb*ww;w+=ww;}r/=w;
           float F=.025+.9*pow(1.-max(dot(N,V),0.),4.2);vec3 col=vec3(.004,.008,.012)+vec3(.010,.016,.022)*sky(vec3(0,1,0))+r*F;vec3 R=reflect(-V,N);col+=uSunE*ggx(N,V,uSun,.16)*.10;o=vec4(col,1.);}`});

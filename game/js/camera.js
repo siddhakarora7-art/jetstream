@@ -18,6 +18,6 @@ export class Rig{
     this.snap=false;
   }
   /** Keeps an outside camera from dipping into the ground. */
-  clear(world){if(this.view==='cockpit'||this.view==='nose')return;const g=world.ground(this.pos.x,this.pos.z)+2.4;if(this.pos.y<g)this.pos.y=g}
+  clear(world){if(this.view==='cockpit'||this.view==='nose')return;const s=world.sea?.(this.pos.x,this.pos.z)??-1e9,q=world.ground(this.pos.x,this.pos.z),g=s>q?s+1.25:q+2.4;if(this.pos.y<g)this.pos.y=g}
 }
 export const planeQ=(f,extra=0)=>new Q().setFromEuler(new THREE.Euler(f.pitch,-f.yaw,-(f.roll+(f.brD?f.brD*smooth(0,1,f.br)*6.28318:0))+extra,'YXZ'));
