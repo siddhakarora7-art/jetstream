@@ -36,7 +36,7 @@ export class Fun{
     if(this.gate){const g=this.gate,dx=g.p[0]-f.p[0],dy=g.p[1]-f.p[1],dz=g.p[2]-f.p[2],d=Math.hypot(dx,dy,dz);if(d<g.r+f.speed*dt){this.gate=null;this.say('trip',{to:g.to})}else if(!f.gnd&&!f.gear&&(d>3400||(d>400&&(dx*f.v[0]+dy*f.v[1]+dz*f.v[2])/(d*Math.max(f.speed,1))<-.3)))this.ring(g.to)}else if(this.want&&!f.gnd&&f.air>40){const to=this.want;this.want=null;this.ring(to)}
     const o=this.ev;this.ev=[];return o}
   /** Hangs the travel ring in the sky ahead of you, or waits until you have taken off. */
-  ring(to){const f=this.race.f;if(f.gnd||f.air<40){this.want=to;this.gate=null;this.say('ring');return}const y0=f.yaw,D=1500,x=f.p[0]+Math.sin(y0)*D,z=f.p[2]-Math.cos(y0)*D;let g=-1e9;for(let k=.2;k<=1.2;k+=.1)g=Math.max(g,this.world.ground(f.p[0]+Math.sin(y0)*D*k,f.p[2]-Math.cos(y0)*D*k));const y=Math.max(f.p[1]+90,g+150),c=Math.hypot(D,y-f.p[1]);this.gate={to,p:[x,y,z],t:[Math.sin(y0)*D/c,(y-f.p[1])/c,-Math.cos(y0)*D/c],r:70,hit:0,last:true,s:0};this.want=null;this.say('ring')}
+  ring(to){const f=this.race.f;if(f.gnd||f.air<40){this.want=to;this.gate=null;this.say('ring');return}const y0=f.yaw,D=1500,x=f.p[0]+Math.sin(y0)*D,z=f.p[2]-Math.cos(y0)*D;let g=-1e9;for(let k=.2;k<=1.2;k+=.1)g=Math.max(g,this.world.ground(f.p[0]+Math.sin(y0)*D*k,f.p[2]-Math.cos(y0)*D*k));const y=Math.max(f.p[1]+35,g+140),c=Math.hypot(D,y-f.p[1]);this.gate={to,p:[x,y,z],t:[Math.sin(y0)*D/c,(y-f.p[1])/c,-Math.cos(y0)*D/c],r:70,hit:0,last:true,s:0};this.want=null;this.say('ring')}
   cancel(){this.gate=this.want=null;this.say('ring')}
 }
 /** Stars for flying around: one for every runway landed on, one for all the balloons, one for three jobs. */
